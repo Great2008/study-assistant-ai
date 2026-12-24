@@ -569,14 +569,8 @@ export default function App() {
         const body = chunk.content.toLowerCase()
         let score = 0
         terms.forEach((term) => {
-          const matches = body.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\  useEffect(() => {
-    if (user?.id && profile?.role) loadMaterials()
-    else {
-      setMaterials([])
-      setMaterialProgress([])
-    }
-  }, [user?.id, profile?.role])'), 'g'))
-          score += Math.min(matches?.length || 0, 4)
+          const occurrences = body.split(term).length - 1
+          score += Math.min(occurrences, 4)
         })
         const phrase = question.toLowerCase().trim()
         if (phrase.length > 8 && body.includes(phrase)) score += 8
