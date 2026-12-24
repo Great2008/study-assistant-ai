@@ -1,9 +1,6 @@
 name: Sync self-hosted inference Space
 
 on:
-  push:
-    branches:
-      - inference-space
   workflow_dispatch:
 
 permissions:
