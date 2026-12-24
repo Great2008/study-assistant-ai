@@ -398,17 +398,16 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .retrieval-source p { margin: 7px 0 0; color: #aebfd0; font-size: 10px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 
-/* Local Ollama model connection */
+/* Browser-based on-device AI model */
 .model-setup { margin: 13px 13px 0; border: 1px solid rgba(111, 176, 226, .18); border-radius: 12px; background: rgba(10, 23, 38, .5); }
 .model-setup-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 13px; border: 0; color: #dceafa; background: transparent; text-align: left; cursor: pointer; }
 .model-setup-toggle > span:first-child { display: grid; gap: 4px; }
 .model-setup-toggle b { font-size: 11px; }
 .model-setup-toggle small, .model-setup-toggle > span:last-child { color: #8fa8c0; font-size: 9px; }
 .model-setup-body { display: grid; gap: 10px; padding: 0 13px 13px; }
-.model-setup-body label { display: grid; gap: 6px; color: #b8cadd; font-size: 10px; }
-.model-setup-body input { width: 100%; min-width: 0; min-height: 38px; padding: 9px 10px; border: 1px solid rgba(174, 199, 224, .17); border-radius: 8px; outline: none; color: #e7f0fa; background: #0c1727; font: inherit; font-size: 11px; }
-.model-setup-body input:focus { border-color: #579bd5; }
-.model-setup-actions { display: flex; align-items: center; gap: 10px; }
+.model-info-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; color: #8fa8c0; font-size: 10px; }
+.model-info-row strong { color: #c9dced; text-align: right; font-size: 10px; font-weight: 600; }
+.model-setup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .model-setup-actions .button { min-height: 35px; font-size: 10px; }
 .model-state { color: #e3bb83; font-size: 9px; }
 .model-state-ok, .model-ready { color: #80d5ae; }
@@ -418,3 +417,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .model-help code { color: #b9dcfa; }
 .assistant-message .message-avatar { color: #9fe2c7; background: rgba(64, 167, 126, .16); }
 .assistant-message p { color: #e4f0e8; }
+@media (max-width: 520px) {
+  .model-info-row { flex-direction: column; gap: 3px; }
+  .model-info-row strong { text-align: left; }
+}
