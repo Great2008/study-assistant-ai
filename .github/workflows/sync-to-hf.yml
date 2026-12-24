@@ -1,0 +1,24 @@
+name: Sync self-hosted inference Space
+
+on:
+  push:
+    branches:
+      - inference-space
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out inference Space source
+        uses: actions/checkout@v6
+      - name: Sync Docker Space to Hugging Face
+        uses: huggingface/hub-sync@v0.4.0
+        with:
+          github_repo_id: ${{ github.repository }}
+          huggingface_repo_id: ${{ secrets.HF_SPACE_REPO }}
+          hf_token: ${{ secrets.HF_TOKEN }}
+          space_sdk: docker
