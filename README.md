@@ -1,46 +1,35 @@
----
-title: Study Assistant AI Inference
-emoji: 🎓
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
----
+# Study Assistant AI — Railway inference smoke test
 
-# Study Assistant AI — self-hosted inference
+This branch contains a small, OpenAI-compatible inference service for testing Railway's Free plan resource limits.
 
-A lightweight, OpenAI-compatible inference service for Study Assistant AI. It runs Qwen2.5-0.5B-Instruct using llama.cpp on CPU.
+## Test model
 
-## Model
-
-- Repository: [Qwen/Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF)
-- Quantization: Q4_K_M (about 491 MB)
+- Model: [SmolLM2-135M-Instruct](https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF)
+- Quantization: Q4_K_M (about 105 MB)
 - Runtime: llama.cpp server
-- API: OpenAI-compatible `/v1/chat/completions`
+- API: OpenAI-compatible `POST /v1/chat/completions`
+- Context: 1,024 tokens; generation capped at 160 tokens for this resource-constrained test.
 
-The model is downloaded at container startup into the Space's local disk. Free Space disk is ephemeral, so a restart may require another model download.
+This is a smoke-test model only. Its small size means its reasoning and educational answer quality are substantially below the intended Qwen2.5-0.5B target. Do not treat this as the production Study Assistant tutor.
 
-## Required Space secret
+## Railway variables
 
-Set `INFERENCE_API_KEY` under Space Settings → Variables and secrets → Secrets. Use a long, randomly generated value. Do not put it in this repository or expose it in browser code.
+Set `INFERENCE_API_KEY` as a Railway service variable. Use a long random secret. Never commit it to GitHub or expose it in browser code.
+
+Railway provides `PORT`; the startup script uses it automatically. Optionally attach a Railway volume mounted at `/data` so the downloaded model survives container restarts. Without a volume, the model is downloaded again after a fresh deployment/restart.
 
 ## Endpoints
 
-- `GET /health` — public readiness check; returns 503 while the model loads and 200 when ready.
+- `GET /health` — llama.cpp readiness endpoint.
 - `POST /v1/chat/completions` — requires `Authorization: Bearer <INFERENCE_API_KEY>`.
 
-CORS is restricted to the production Study Assistant domain and local Vite development.
+## Free-plan constraints
 
-## Important free-hosting limitations
-
-CPU Basic provides limited CPU capacity. Model responses can be slow, concurrent users are restricted, and free Spaces may sleep or restart. An external monitor can detect availability and may reduce idle periods, but it cannot guarantee always-on service or override provider limits. Do not use frequent pings to evade provider policies.
+Railway Free currently allows up to 1 vCPU and 0.5 GB RAM per service, with $5 of monthly resource usage credit. Services sleep after 5–10 minutes without outbound traffic and stop when the credit is exhausted. This test is not guaranteed to fit or remain available. No paid upgrade or billing method should be enabled.
 
 ## Local container test
 
 ```bash
 docker build -t study-assistant-inference .
-docker run --rm -p 7860:7860 -e INFERENCE_API_KEY=replace-with-a-long-secret study-assistant-inference
+docker run --rm -p 7860:7860 -e PORT=7860 -e INFERENCE_API_KEY=replace-with-a-long-secret study-assistant-inference
 ```
-
-Then check `http://localhost:7860/health`.
