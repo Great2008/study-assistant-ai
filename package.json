@@ -15,8 +15,7 @@
     "@supabase/supabase-js": "2.121.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "pdfjs-dist": "4.10.38",
-    "@huggingface/transformers": "3.8.1"
+    "pdfjs-dist": "4.10.38"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "6.4.0",
