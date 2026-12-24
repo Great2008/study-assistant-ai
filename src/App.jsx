@@ -1475,7 +1475,7 @@ export default function App() {
                         maxLength={6000}
                       />
                       <button className="button button-primary" type="submit" disabled={chatLoading || !draftMessage.trim()}>
-                        {chatLoading ? (modelBusy ? 'Thinking…' : 'Searching…') : modelStatus === 'connected' ? 'Ask AI' : 'Ask & find sources'} <span>↑</span>
+                        {chatLoading ? (modelBusy ? 'Thinking…' : 'Searching…') : modelStatus === 'ready' ? 'Ask AI' : 'Ask AI & find sources'} <span>↑</span>
                       </button>
                     </form>
                     <p className="composer-note">Your questions and AI replies are saved to your account. AI inference runs on this device; no paid AI API is used.</p>
