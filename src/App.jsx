@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
-import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 function splitDocumentIntoChunks(source, maxLength = 1200, overlap = 180) {
   const text = (source || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 240000)
@@ -27,6 +24,8 @@ async function extractDocumentText(fileBlob, fileName = '', fileType = '') {
   const isPdf = fileType === 'application/pdf' || (fileName || '').toLowerCase().endsWith('.pdf')
   if (!isPdf) return await fileBlob.text()
 
+  const pdfjsLib = await import('pdfjs-dist')
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
   const pdf = await pdfjsLib.getDocument({
     data: new Uint8Array(await fileBlob.arrayBuffer()),
     isEvalSupported: false,
