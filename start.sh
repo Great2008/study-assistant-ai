@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
 
-: "${INFERENCE_API_KEY:?Set INFERENCE_API_KEY as a Space secret before starting the service}"
+: "${INFERENCE_API_KEY:?Set INFERENCE_API_KEY as a Railway variable before starting the service}"
 
 MODEL_DIR="${MODEL_DIR:-/data}"
+PORT="${PORT:-7860}"
 MODEL_PATH="$MODEL_DIR/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true"
 
@@ -15,15 +16,14 @@ if [ ! -s "$MODEL_PATH" ]; then
   mv "$MODEL_PATH.tmp" "$MODEL_PATH"
 fi
 
-echo "Starting llama.cpp inference server..."
+echo "Starting llama.cpp inference server on port $PORT..."
 exec llama-server \
   --model "$MODEL_PATH" \
   --host 0.0.0.0 \
-  --port 7860 \
+  --port "$PORT" \
   --api-key "$INFERENCE_API_KEY" \
-  --cors-origins "https://study-ai.ccgworld.org,http://localhost:5173" \
-  --ctx-size 4096 \
-  --n-predict 480 \
+  --ctx-size 2048 \
+  --n-predict 320 \
   --threads 2 \
   --parallel 1 \
   --no-webui
