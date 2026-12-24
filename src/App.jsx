@@ -13,6 +13,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [profileLoading, setProfileLoading] = useState(false)
   const [mode, setMode] = useState('signin')
+  const [recoveryMode, setRecoveryMode] = useState(false)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -36,7 +37,8 @@ export default function App() {
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true)
         setUser(session?.user ?? null)
         setMessage('')
         setErrorMessage('')
@@ -89,7 +91,14 @@ export default function App() {
     setErrorMessage('')
 
     try {
-      if (mode === 'signup') {
+      if (recoveryMode) {
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) throw error
+        setRecoveryMode(false)
+        setMode('signin')
+        setPassword('')
+        setMessage('Your password has been updated. You can now continue securely.')
+      } else if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -257,9 +266,9 @@ export default function App() {
 
         <section className="panel auth-panel">
           <div className="form-heading">
-            <p className="eyebrow">{mode === 'signup' ? 'GET STARTED' : 'WELCOME BACK'}</p>
-            <h2>{mode === 'signup' ? 'Create your account' : 'Sign in to continue'}</h2>
-            <p className="muted">{mode === 'signup' ? 'Join the learning community.' : 'Pick up where your learning left off.'}</p>
+            <p className="eyebrow">{recoveryMode ? 'ACCOUNT SECURITY' : mode === 'signup' ? 'GET STARTED' : 'WELCOME BACK'}</p>
+            <h2>{recoveryMode ? 'Choose a new password' : mode === 'signup' ? 'Create your account' : 'Sign in to continue'}</h2>
+            <p className="muted">{recoveryMode ? 'Use a strong password you have not used here before.' : mode === 'signup' ? 'Join the learning community.' : 'Pick up where your learning left off.'}</p>
           </div>
 
           {errorMessage && <div className="notice notice-error" role="alert">{errorMessage}</div>}
@@ -286,13 +295,13 @@ export default function App() {
             </button>
           </form>
 
-          {mode === 'signin' && (
+          {!recoveryMode && mode === 'signin' && (
             <button className="text-button reset-button" type="button" onClick={handlePasswordReset} disabled={busy}>
               Forgot your password?
             </button>
           )}
 
-          <div className="auth-switch">
+          {!recoveryMode && <div className="auth-switch">
             {mode === 'signup' ? 'Already have an account?' : 'New to Study Assistant AI?'}
             <button
               className="text-button"
@@ -305,7 +314,8 @@ export default function App() {
             >
               {mode === 'signup' ? 'Sign in' : 'Create an account'}
             </button>
-          </div>
+          </div>}
+          {recoveryMode && <button className="text-button reset-button" type="button" onClick={() => { setRecoveryMode(false); setMessage(''); setErrorMessage('') }}>Back to sign in</button>}
           <p className="secure-note"><span>●</span> Your account and learning data are protected.</p>
         </section>
       </section>
