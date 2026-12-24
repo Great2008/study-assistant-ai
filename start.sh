@@ -5,8 +5,8 @@ set -eu
 
 MODEL_DIR="${MODEL_DIR:-/data}"
 PORT="${PORT:-7860}"
-MODEL_PATH="$MODEL_DIR/smollm2-135m-instruct-q4_k_m.gguf"
-MODEL_URL="https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf?download=true"
+MODEL_PATH="$MODEL_DIR/SmolLM2-135M-Instruct-Q4_K_M.gguf"
+MODEL_URL="https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf"
 
 mkdir -p "$MODEL_DIR"
 
