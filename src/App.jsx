@@ -1,5 +1,48 @@
 import { useEffect, useState } from 'react'
+import * as pdfjsLib from 'pdfjs-dist'
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+
+function splitDocumentIntoChunks(source, maxLength = 1200, overlap = 180) {
+  const text = (source || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 240000)
+  const chunks = []
+  let start = 0
+  while (start < text.length && chunks.length < 250) {
+    let end = Math.min(start + maxLength, text.length)
+    if (end < text.length) {
+      const boundary = text.lastIndexOf(' ', end)
+      if (boundary > start + Math.floor(maxLength * 0.65)) end = boundary
+    }
+    const content = text.slice(start, end).trim()
+    if (content.length > 30) chunks.push(content)
+    if (end >= text.length) break
+    start = Math.max(end - overlap, start + 1)
+  }
+  return chunks
+}
+
+async function extractDocumentText(fileBlob, fileName = '', fileType = '') {
+  const isPdf = fileType === 'application/pdf' || (fileName || '').toLowerCase().endsWith('.pdf')
+  if (!isPdf) return await fileBlob.text()
+
+  const pdf = await pdfjsLib.getDocument({
+    data: new Uint8Array(await fileBlob.arrayBuffer()),
+    isEvalSupported: false,
+  }).promise
+  const pageTexts = []
+  const pageLimit = Math.min(pdf.numPages, 100)
+  for (let pageNumber = 1; pageNumber <= pageLimit; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber)
+    const content = await page.getTextContent()
+    pageTexts.push(content.items.map((item) => item.str || '').join(' '))
+  }
+  return pageTexts.join('\n\n')
+}
+
+const retrievalStopWords = new Set(['about','after','again','also','and','are','because','before','being','between','could','does','from','have','into','just','more','most','other','over','same','should','some','such','than','that','their','them','then','there','these','they','this','those','through','under','very','what','when','where','which','while','with','would','your','you','the','for','was','were','will','how','why','can','who','not'])
+
 
 const roleLabels = {
   student: 'Student',
@@ -74,6 +117,10 @@ export default function App() {
   const [readingMaterial, setReadingMaterial] = useState(null)
   const [materialProgress, setMaterialProgress] = useState([])
   const [progressBusyId, setProgressBusyId] = useState(null)
+  const [indexBusyId, setIndexBusyId] = useState(null)
+  const [documentChunks, setDocumentChunks] = useState([])
+  const [retrievedSources, setRetrievedSources] = useState([])
+  const [retrievalQuery, setRetrievalQuery] = useState('')
 
 
 
@@ -242,8 +289,12 @@ export default function App() {
   useEffect(() => {
     if (!selectedSession || !supabase) {
       setChatMessages([])
+      setRetrievedSources([])
+      setRetrievalQuery('')
       return undefined
     }
+    setRetrievedSources([])
+    setRetrievalQuery('')
 
     let alive = true
     setChatLoading(true)
@@ -470,7 +521,7 @@ export default function App() {
     setMaterialError('')
     const { data, error } = await supabase
       .from('study_materials')
-      .select('id, owner_id, course_id, title, description, file_name, file_type, file_size, storage_path, access_scope, status, created_at')
+      .select('id, owner_id, course_id, title, description, file_name, file_type, file_size, storage_path, access_scope, status, index_status, indexed_at, index_error, extracted_characters, created_at')
       .order('updated_at', { ascending: false })
       .limit(200)
     if (error) setMaterialError(error.message)
@@ -485,6 +536,57 @@ export default function App() {
       setMaterialProgress([])
     }
   }, [user?.id, profile?.role])
+
+  async function loadDocumentChunks() {
+    if (!supabase || !user) return
+    const { data, error } = await supabase
+      .from('document_chunks')
+      .select('id, material_id, chunk_index, content')
+      .order('chunk_index', { ascending: true })
+      .limit(1000)
+    if (error) setMaterialError(error.message)
+    else setDocumentChunks(data || [])
+  }
+
+  useEffect(() => {
+    if (user?.id && materials.length) loadDocumentChunks()
+    else setDocumentChunks([])
+  }, [user?.id, materials.length, materials.map((item) => item.id).join('|')])
+
+  const materialById = new Map(materials.map((item) => [item.id, item]))
+  const chunkCountByMaterial = documentChunks.reduce((counts, chunk) => {
+    counts[chunk.material_id] = (counts[chunk.material_id] || 0) + 1
+    return counts
+  }, {})
+
+  function rankRelevantChunks(question) {
+    const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter((term) => !retrievalStopWords.has(term)))]
+    if (!terms.length) return []
+    return documentChunks
+      .map((chunk) => {
+        const material = materialById.get(chunk.material_id)
+        if (!material) return null
+        const body = chunk.content.toLowerCase()
+        let score = 0
+        terms.forEach((term) => {
+          const matches = body.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\  useEffect(() => {
+    if (user?.id && profile?.role) loadMaterials()
+    else {
+      setMaterials([])
+      setMaterialProgress([])
+    }
+  }, [user?.id, profile?.role])'), 'g'))
+          score += Math.min(matches?.length || 0, 4)
+        })
+        const phrase = question.toLowerCase().trim()
+        if (phrase.length > 8 && body.includes(phrase)) score += 8
+        return score > 0 ? { ...chunk, title: material.title, score } : null
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+  }
+
 
   async function loadMaterialProgress() {
     if (!supabase || !user) return
@@ -553,6 +655,85 @@ export default function App() {
     setMaterialError('')
   }
 
+  async function indexMaterial(material, fileOverride = null) {
+    if (!supabase || !material?.id) return
+    setIndexBusyId(material.id)
+    setMaterialError('')
+    setMaterialNotice('')
+    setMaterials((items) => items.map((item) => item.id === material.id ? { ...item, index_status: 'processing', index_error: null } : item))
+
+    try {
+      const { error: statusError } = await supabase
+        .from('study_materials')
+        .update({ index_status: 'processing', index_error: null })
+        .eq('id', material.id)
+      if (statusError) throw statusError
+
+      let extractedText = ''
+      if (fileOverride) {
+        extractedText = await extractDocumentText(fileOverride, material.file_name, material.file_type)
+      } else if (material.storage_path) {
+        const { data: fileBlob, error: downloadError } = await supabase.storage
+          .from('study-documents')
+          .download(material.storage_path)
+        if (downloadError) throw downloadError
+        extractedText = await extractDocumentText(fileBlob, material.file_name, material.file_type)
+      } else {
+        extractedText = [material.title, material.description].filter(Boolean).join('\n\n')
+      }
+
+      extractedText = extractedText.replace(/\u0000/g, '').trim().slice(0, 240000)
+      if (extractedText.length < 30) {
+        throw new Error('No readable text was found. This may be a scanned/image-only PDF; OCR is not included in this free version.')
+      }
+
+      const chunks = splitDocumentIntoChunks(extractedText)
+      if (!chunks.length) throw new Error('The document did not contain enough readable text to index.')
+
+      const { error: deleteError } = await supabase
+        .from('document_chunks')
+        .delete()
+        .eq('material_id', material.id)
+      if (deleteError) throw deleteError
+
+      for (let offset = 0; offset < chunks.length; offset += 40) {
+        const batch = chunks.slice(offset, offset + 40).map((content, index) => ({
+          material_id: material.id,
+          chunk_index: offset + index,
+          content,
+        }))
+        const { error: insertError } = await supabase.from('document_chunks').insert(batch)
+        if (insertError) throw insertError
+      }
+
+      const { error: completeError } = await supabase
+        .from('study_materials')
+        .update({
+          index_status: 'indexed',
+          indexed_at: new Date().toISOString(),
+          index_error: null,
+          extracted_characters: extractedText.length,
+        })
+        .eq('id', material.id)
+      if (completeError) throw completeError
+
+      setMaterials((items) => items.map((item) => item.id === material.id
+        ? { ...item, index_status: 'indexed', indexed_at: new Date().toISOString(), index_error: null, extracted_characters: extractedText.length }
+        : item))
+      setMaterialNotice(`Indexed ${chunks.length} searchable passages from “${material.title}”.`)
+      await loadDocumentChunks()
+    } catch (error) {
+      const reason = error.message || 'Document indexing failed.'
+      await supabase.from('study_materials')
+        .update({ index_status: 'failed', index_error: reason.slice(0, 500) })
+        .eq('id', material.id)
+      setMaterials((items) => items.map((item) => item.id === material.id ? { ...item, index_status: 'failed', index_error: reason } : item))
+      setMaterialError(reason)
+    } finally {
+      setIndexBusyId(null)
+    }
+  }
+
   async function saveMaterial(event) {
     event.preventDefault()
     if (!supabase || !user) return
@@ -593,7 +774,7 @@ export default function App() {
         if (uploadError) throw uploadError
       }
 
-      const { error: insertError } = await supabase
+      const { data: insertedMaterial, error: insertError } = await supabase
         .from('study_materials')
         .insert({
           owner_id: user.id,
@@ -607,14 +788,28 @@ export default function App() {
           access_scope: scope,
           status,
         })
+        .select('id')
+        .single()
       if (insertError) {
         if (storagePath) await supabase.storage.from('study-documents').remove([storagePath])
         throw insertError
       }
 
-      setMaterialNotice('Learning resource saved successfully.')
+      const fileToIndex = materialFile
+      const savedMaterial = {
+        id: insertedMaterial.id,
+        owner_id: user.id,
+        course_id: scope === 'course' ? materialCourseId : null,
+        title: materialTitle.trim(),
+        description: materialDescription.trim() || null,
+        file_name: fileToIndex?.name || null,
+        file_type: fileToIndex?.type || null,
+        storage_path: storagePath,
+      }
+      setMaterialNotice('Learning resource saved. Preparing its searchable text…')
       resetMaterialForm()
       await loadMaterials()
+      await indexMaterial(savedMaterial, fileToIndex)
     } catch (error) {
       setMaterialError(error.message || 'Unable to save this learning resource.')
     } finally {
@@ -724,6 +919,8 @@ export default function App() {
       setWorkspaceNotice(error.message)
     } else {
       setChatMessages((current) => [...current, data])
+      setRetrievalQuery(text)
+      setRetrievedSources(rankRelevantChunks(text))
       setDraftMessage('')
       if (selectedSession.title === 'New study session') {
         const title = text.length > 46 ? text.slice(0, 43) + '…' : text
@@ -1000,9 +1197,9 @@ export default function App() {
                     <article className="material-row" key={item.id}>
                       <div className="material-icon">{item.file_type === 'application/pdf' ? 'PDF' : item.storage_path ? 'FILE' : 'NOTE'}</div>
                       <div className="material-main">
-                        <div className="material-title-line"><h3>{item.title}</h3><span className={`course-status status-${item.status === 'published' ? 'published' : 'draft'}`}>{item.status}</span></div>
+                        <div className="material-title-line"><h3>{item.title}</h3><span className={`course-status status-${item.status === 'published' ? 'published' : 'draft'}`}>{item.status}</span><span className={`index-status index-${item.index_status || 'not_indexed'}`}>{item.index_status === 'indexed' ? 'Indexed' : item.index_status === 'processing' ? 'Indexing' : item.index_status === 'failed' ? 'Index failed' : 'Not indexed'}</span></div>
                         <p>{item.description || item.file_name || 'Learning resource'}</p>
-                        <small>{item.access_scope === 'course' ? 'Course resource' : item.access_scope === 'public' ? 'Shared with learners' : 'Private'} · {item.file_name || 'Text lesson'} · {new Date(item.created_at).toLocaleDateString()}</small>
+                        <small>{item.access_scope === 'course' ? 'Course resource' : item.access_scope === 'public' ? 'Shared with learners' : 'Private'} · {item.file_name || 'Text lesson'} · {chunkCountByMaterial[item.id] || 0} passages · {new Date(item.created_at).toLocaleDateString()}</small>
                       </div>
                       <div className="material-actions">
                         {item.storage_path ? (
@@ -1010,6 +1207,7 @@ export default function App() {
                         ) : (
                           <button className="text-button" onClick={() => setReadingMaterial(item)}>Read lesson</button>
                         )}
+                        <button className="text-button" onClick={() => indexMaterial(item)} disabled={indexBusyId === item.id || (!item.storage_path && !item.description)}>{indexBusyId === item.id ? 'Indexing…' : item.index_status === 'indexed' ? 'Re-index' : 'Index for search'}</button>
                         {(item.owner_id === user.id || role === 'admin') && role !== 'student' && (
                           <button className="text-button" onClick={() => toggleMaterialPublication(item)} disabled={materialActionId === item.id}>{item.status === 'published' ? 'Unpublish' : 'Publish'}</button>
                         )}
@@ -1028,7 +1226,7 @@ export default function App() {
                   ))}
                 </div>
               ) : <p className="muted admin-empty">{materials.length ? 'No resources match this filter.' : 'Your learning library is empty. Add a lesson or upload your first study document.'}</p>}
-              <p className="admin-footnote">Files are stored in a private bucket. Access is checked by Supabase before a short-lived viewing link is created. AI document extraction and indexing will be added separately.</p>
+              <p className="admin-footnote">Document text is extracted in this browser and split into searchable passages. Scanned PDFs need OCR, which is not enabled yet. No external AI API is used.</p>
             </section>
             {role === 'teacher' || role === 'admin' ? (
               <section className="courses-panel">
@@ -1147,7 +1345,7 @@ export default function App() {
                   <>
                     <div className="chat-header">
                       <div><span className="status-dot" /> <b>{selectedSession.title || 'Study session'}</b></div>
-                      <span className="engine-status">AI engine: not connected</span>
+                      <span className="engine-status">Document search ready · Local model pending</span>
                     </div>
                     <div className="chat-history">
                       {chatLoading && !chatMessages.length && <p className="muted small-copy">Loading conversation…</p>}
@@ -1155,7 +1353,7 @@ export default function App() {
                         <div className="chat-empty">
                           <span className="chat-empty-icon">✦</span>
                           <h3>What are you studying today?</h3>
-                          <p>Your questions will be saved in this session. The AI response engine will be connected in the next build step.</p>
+                          <p>Ask a question and the workspace will look for relevant passages in your indexed learning materials.</p>
                         </div>
                       )}
                       {chatMessages.map((message) => (
@@ -1165,6 +1363,18 @@ export default function App() {
                         </article>
                       ))}
                     </div>
+                    {retrievalQuery && (
+                      <section className="retrieval-results" aria-live="polite">
+                        <div className="retrieval-heading"><strong>Document passages for your latest question</strong><span>{retrievedSources.length} found</span></div>
+                        {retrievedSources.length ? retrievedSources.map((source) => (
+                          <article className="retrieval-source" key={source.id}>
+                            <div><b>{source.title}</b><small>Passage {source.chunk_index + 1}</small></div>
+                            <p>{source.content}</p>
+                          </article>
+                        )) : <p className="muted small-copy">No matching indexed passages found. Add and index relevant course materials to improve document search.</p>}
+                        <p className="composer-note">These are source excerpts, not an AI-generated answer. The local language model is not connected yet.</p>
+                      </section>
+                    )}
                     <form className="chat-composer" onSubmit={sendStudyMessage}>
                       <textarea
                         value={draftMessage}
@@ -1174,10 +1384,10 @@ export default function App() {
                         maxLength={6000}
                       />
                       <button className="button button-primary" type="submit" disabled={chatLoading || !draftMessage.trim()}>
-                        {chatLoading ? 'Saving…' : 'Save question'} <span>↑</span>
+                        {chatLoading ? 'Searching…' : 'Ask & find sources'} <span>↑</span>
                       </button>
                     </form>
-                    <p className="composer-note">Your question is saved privately. AI-generated answers are not enabled yet.</p>
+                    <p className="composer-note">Your question is saved privately. Relevant indexed passages are retrieved without a paid AI API.</p>
                   </>
                 ) : (
                   <div className="chat-empty">
