@@ -199,6 +199,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 
 /* Administrator dashboard */
 .admin-panel {
+  grid-column: 1 / -1;
   max-width: 1080px;
   margin: 24px auto 0;
   padding: 25px;
