@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { generateBrowserAnswer, loadBrowserModel } from './lib/browserModel'
 
 function splitDocumentIntoChunks(source, maxLength = 1200, overlap = 180) {
   const text = (source || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 240000)
@@ -120,27 +121,10 @@ export default function App() {
   const [documentChunks, setDocumentChunks] = useState([])
   const [retrievedSources, setRetrievedSources] = useState([])
   const [retrievalQuery, setRetrievalQuery] = useState('')
-  const [modelUrl, setModelUrl] = useState(() => {
-    try { return window.localStorage.getItem('study-ai-model-url') || 'http://localhost:11434' } catch { return 'http://localhost:11434' }
-  })
-  const [modelName, setModelName] = useState(() => {
-    try { return window.localStorage.getItem('study-ai-model-name') || 'qwen2.5:0.5b' } catch { return 'qwen2.5:0.5b' }
-  })
-  const [modelStatus, setModelStatus] = useState('not_checked')
+  const [modelStatus, setModelStatus] = useState('not_loaded')
   const [modelNotice, setModelNotice] = useState('')
   const [modelBusy, setModelBusy] = useState(false)
   const [modelSettingsOpen, setModelSettingsOpen] = useState(true)
-
-
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('study-ai-model-url', modelUrl)
-      window.localStorage.setItem('study-ai-model-name', modelName)
-    } catch {
-      // Keep the settings in memory when browser storage is unavailable.
-    }
-  }, [modelUrl, modelName])
 
   useEffect(() => {
     if (!supabase) {
@@ -910,63 +894,28 @@ export default function App() {
     setSessionLoading(false)
   }
 
-  async function checkLocalModel() {
-    const baseUrl = modelUrl.trim().replace(/\/+$/, '')
-    if (!baseUrl || !modelName.trim()) {
-      setModelNotice('Enter the Ollama address and model name.')
-      setModelStatus('error')
-      return
-    }
+  async function checkBrowserModel() {
     setModelBusy(true)
-    setModelNotice('')
-    setModelStatus('checking')
+    setModelNotice('Preparing the on-device AI model. The first download can be large; keep this page open and use Wi-Fi if possible.')
+    setModelStatus('loading')
     try {
-      const response = await fetch(baseUrl + '/api/tags')
-      if (!response.ok) throw new Error('Ollama returned HTTP ' + response.status + '.')
-      const data = await response.json()
-      const models = (data.models || []).map((item) => item.name)
-      const found = models.some((name) => name === modelName.trim() || name.startsWith(modelName.trim() + ':'))
-      if (!found) {
-        setModelStatus('missing_model')
-        setModelNotice('Ollama is reachable, but "' + modelName.trim() + '" is not installed. On the Ollama computer, run: ollama pull ' + modelName.trim())
-      } else {
-        setModelStatus('connected')
-        setModelNotice('Connected. ' + modelName.trim() + ' is available locally.')
-      }
+      const result = await loadBrowserModel((event) => {
+        if (event.status === 'fallback') {
+          setModelNotice(event.message)
+        } else if (event.status === 'progress' && event.file && Number.isFinite(event.progress)) {
+          setModelNotice('Downloading model files: ' + Math.round(event.progress) + '% · ' + event.file)
+        } else if (event.status === 'done' && event.file) {
+          setModelNotice('Loaded ' + event.file + '. Finishing setup…')
+        }
+      })
+      setModelStatus('ready')
+      setModelNotice('Model ready on this device using ' + result.backend + '. The browser can reuse cached model files on later visits.')
     } catch (error) {
       setModelStatus('error')
-      setModelNotice('Could not reach Ollama. Check that it is running and allows requests from this website. ' + error.message)
+      setModelNotice('Could not load the on-device model: ' + (error.message || 'Unknown model error') + ' Check your connection, browser compatibility and available device memory.')
     } finally {
       setModelBusy(false)
     }
-  }
-
-  async function generateLocalAnswer(question, sources) {
-    const baseUrl = modelUrl.trim().replace(/\/+$/, '')
-    const sourceText = sources.map((source, index) =>
-      '[Source ' + (index + 1) + ': ' + source.title + ', passage ' + (source.chunk_index + 1) + ']\n' + source.content
-    ).join('\n\n')
-    const response = await fetch(baseUrl + '/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: modelName.trim(),
-        stream: false,
-        messages: [
-          {
-            role: 'system',
-            content: 'You are Study Assistant AI, a careful tutor. Explain concepts clearly for a student. Use supplied study-document passages as the primary source when relevant. Cite supporting passages as [Source 1], [Source 2], etc. Never invent citations or claim a document says something absent from the passages. If the passages do not contain the answer, say so clearly, then optionally give general knowledge and label it as such. If no passages are supplied, answer from general knowledge and say that no course source was retrieved. Be accurate, structured, encouraging, and concise.\n\nRETRIEVED STUDY MATERIALS:\n' + (sourceText || 'No matching passages were retrieved.'),
-          },
-          { role: 'user', content: question },
-        ],
-        options: { temperature: 0.3, num_ctx: 4096 },
-      }),
-    })
-    if (!response.ok) throw new Error('Ollama returned HTTP ' + response.status + '.')
-    const data = await response.json()
-    const answer = data && data.message && data.message.content && data.message.content.trim()
-    if (!answer) throw new Error('The model returned an empty answer.')
-    return answer
   }
 
   async function sendStudyMessage(event) {
@@ -1016,17 +965,42 @@ export default function App() {
     try {
       setModelBusy(true)
       setModelStatus('generating')
-      setModelNotice('Generating a response on your connected local model…')
-      const answer = await generateLocalAnswer(text, sources)
-      setChatMessages((current) => [...current, {
-        id: 'local-answer-' + Date.now(),
-        role: 'assistant',
-        content: answer,
-        created_at: new Date().toISOString(),
-        localOnly: true,
-      }])
-      setModelStatus('connected')
-      setModelNotice('Answered by ' + modelName.trim() + ' on your local Ollama host.')
+      setModelNotice('Preparing your answer on this device…')
+      const result = await generateBrowserAnswer({
+        question: text,
+        sources,
+        onProgress: (event) => {
+          if (event.status === 'fallback') setModelNotice(event.message)
+          else if (event.status === 'progress' && event.file && Number.isFinite(event.progress)) {
+            setModelNotice('Loading model files: ' + Math.round(event.progress) + '% · ' + event.file)
+          }
+        },
+      })
+      const { data: savedAnswer, error: saveAnswerError } = await supabase
+        .from('chat_messages')
+        .insert({
+          session_id: selectedSession.id,
+          user_id: user.id,
+          role: 'assistant',
+          content: result.answer,
+        })
+        .select('id, role, content, created_at')
+        .single()
+
+      if (saveAnswerError) {
+        setChatMessages((current) => [...current, {
+          id: 'device-answer-' + Date.now(),
+          role: 'assistant',
+          content: result.answer,
+          created_at: new Date().toISOString(),
+          localOnly: true,
+        }])
+        setModelNotice('Answer generated on this device, but it could not be saved to chat history: ' + saveAnswerError.message)
+      } else {
+        setChatMessages((current) => [...current, savedAnswer])
+        setModelNotice('Answered on this device using ' + result.backend + '.')
+      }
+      setModelStatus('ready')
     } catch (modelError) {
       setModelStatus('error')
       setModelNotice('Your question and source search were saved, but the model did not respond: ' + modelError.message)
@@ -1444,7 +1418,7 @@ export default function App() {
                   <>
                     <div className="chat-header">
                       <div><span className="status-dot" /> <b>{selectedSession.title || 'Study session'}</b></div>
-                      <span className={modelStatus === 'connected' ? 'engine-status model-ready' : 'engine-status'}>{modelStatus === 'connected' ? 'Local AI · ' + modelName : 'Local model not connected'}</span>
+                      <span className={modelStatus === 'ready' ? 'engine-status model-ready' : 'engine-status'}>{modelStatus === 'ready' ? 'On-device AI · Qwen 0.5B' : modelStatus === 'loading' || modelStatus === 'generating' ? 'AI preparing…' : 'On-device AI not loaded'}</span>
                     </div>
                     <div className="chat-history">
                       {chatLoading && !chatMessages.length && <p className="muted small-copy">Loading conversation…</p>}
@@ -1471,28 +1445,24 @@ export default function App() {
                             <p>{source.content}</p>
                           </article>
                         )) : <p className="muted small-copy">No matching indexed passages found. Add and index relevant course materials to improve document search.</p>}
-                        <p className="composer-note">These passages are supplied to your local model as study context. Check the source references in its answer.</p>
+                        <p className="composer-note">These passages are supplied to the on-device model as study context. Check the source references in its answer.</p>
                       </section>
                     )}
                     <section className="model-setup">
                       <button type="button" className="model-setup-toggle" onClick={() => setModelSettingsOpen((open) => !open)}>
-                        <span><b>Local AI model</b><small>Ollama · no paid API</small></span>
-                        <span>{modelSettingsOpen ? 'Hide settings −' : 'Configure +'}</span>
+                        <span><b>On-device AI model</b><small>Hugging Face · runs in this browser · no AI API bill</small></span>
+                        <span>{modelSettingsOpen ? 'Hide details −' : 'Model details +'}</span>
                       </button>
                       {modelSettingsOpen && (
                         <div className="model-setup-body">
-                          <label>Ollama address
-                            <input value={modelUrl} onChange={(event) => setModelUrl(event.target.value)} placeholder="http://localhost:11434" autoComplete="url" />
-                          </label>
-                          <label>Model name
-                            <input value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="qwen2.5:0.5b" />
-                          </label>
+                          <div className="model-info-row"><span>Model</span><strong>Qwen2.5 · 0.5B Instruct</strong></div>
+                          <div className="model-info-row"><span>Runtime</span><strong>Transformers.js · WebGPU / CPU fallback</strong></div>
                           <div className="model-setup-actions">
-                            <button type="button" className="button button-quiet" onClick={checkLocalModel} disabled={modelBusy}>{modelBusy ? 'Checking…' : 'Check connection'}</button>
-                            <span className={modelStatus === 'connected' ? 'model-state model-state-ok' : modelStatus === 'error' ? 'model-state model-state-error' : 'model-state'}>{modelStatus === 'connected' ? 'Connected' : modelStatus === 'checking' ? 'Checking' : modelStatus === 'generating' ? 'Generating' : modelStatus === 'missing_model' ? 'Model missing' : modelStatus === 'error' ? 'Offline' : 'Not checked'}</span>
+                            <button type="button" className="button button-quiet" onClick={checkBrowserModel} disabled={modelBusy || modelStatus === 'ready'}>{modelBusy ? 'Loading model…' : modelStatus === 'ready' ? 'Model ready' : 'Load AI model'}</button>
+                            <span className={modelStatus === 'ready' ? 'model-state model-state-ok' : modelStatus === 'error' ? 'model-state model-state-error' : 'model-state'}>{modelStatus === 'ready' ? 'Ready' : modelStatus === 'loading' ? 'Downloading' : modelStatus === 'generating' ? 'Generating' : modelStatus === 'error' ? 'Unavailable' : 'Not loaded'}</span>
                           </div>
-                          {modelNotice && <p className={modelStatus === 'error' || modelStatus === 'missing_model' ? 'model-notice model-notice-error' : 'model-notice'} role="status">{modelNotice}</p>}
-                          <p className="model-help">Run Ollama on your computer and install the model with <code>ollama pull qwen2.5:0.5b</code>. The website connects directly to that host; it does not host or download the model itself.</p>
+                          {modelNotice && <p className={modelStatus === 'error' ? 'model-notice model-notice-error' : 'model-notice'} role="status">{modelNotice}</p>}
+                          <p className="model-help">The model downloads from Hugging Face and runs on the learner’s own device. The first download is large and requires internet; later visits may reuse the browser cache. Performance depends on device memory and browser support. No model API key or paid inference service is used.</p>
                         </div>
                       )}
                     </section>
@@ -1508,7 +1478,7 @@ export default function App() {
                         {chatLoading ? (modelBusy ? 'Thinking…' : 'Searching…') : modelStatus === 'connected' ? 'Ask AI' : 'Ask & find sources'} <span>↑</span>
                       </button>
                     </form>
-                    <p className="composer-note">Your question is saved to your account. Model replies are generated locally and are not yet saved to chat history. No paid AI API is used.</p>
+                    <p className="composer-note">Your questions and AI replies are saved to your account. AI inference runs on this device; no paid AI API is used.</p>
                   </>
                 ) : (
                   <div className="chat-empty">
