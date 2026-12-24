@@ -34,6 +34,22 @@ export default function App() {
   const [roleBusyId, setRoleBusyId] = useState(null)
   const [adminNotice, setAdminNotice] = useState('')
   const [adminError, setAdminError] = useState('')
+  const [courses, setCourses] = useState([])
+  const [coursesLoading, setCoursesLoading] = useState(false)
+  const [courseBusy, setCourseBusy] = useState(false)
+  const [courseNotice, setCourseNotice] = useState('')
+  const [courseError, setCourseError] = useState('')
+  const [courseSearch, setCourseSearch] = useState('')
+  const [courseStatusFilter, setCourseStatusFilter] = useState('all')
+  const [courseFormOpen, setCourseFormOpen] = useState(false)
+  const [editingCourseId, setEditingCourseId] = useState(null)
+  const [courseTitle, setCourseTitle] = useState('')
+  const [courseDescription, setCourseDescription] = useState('')
+  const [courseSubject, setCourseSubject] = useState('')
+  const [courseLevel, setCourseLevel] = useState('')
+  const [courseTeacherId, setCourseTeacherId] = useState('')
+  const [courseStatus, setCourseStatus] = useState('draft')
+  const [courseEnrollments, setCourseEnrollments] = useState({})
 
   useEffect(() => {
     if (!supabase) {
@@ -266,6 +282,133 @@ export default function App() {
     return matchesSearch && matchesRole
   })
 
+  async function loadCourses() {
+    if (!supabase || !user || !['admin', 'teacher'].includes(profile?.role)) return
+    setCoursesLoading(true)
+    setCourseError('')
+    const { data, error } = await supabase
+      .from('courses')
+      .select('id, title, description, subject, level, teacher_id, status, created_at, updated_at')
+      .order('updated_at', { ascending: false })
+      .limit(200)
+    if (error) {
+      setCourseError(error.message)
+      setCoursesLoading(false)
+      return
+    }
+    setCourses(data || [])
+    const ids = (data || []).map((item) => item.id)
+    if (ids.length) {
+      const { data: enrollments, error: enrollmentError } = await supabase
+        .from('course_enrollments')
+        .select('course_id')
+        .in('course_id', ids)
+      if (!enrollmentError) {
+        const counts = {}
+        ;(enrollments || []).forEach((item) => { counts[item.course_id] = (counts[item.course_id] || 0) + 1 })
+        setCourseEnrollments(counts)
+      }
+    } else setCourseEnrollments({})
+    setCoursesLoading(false)
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'admin' || profile?.role === 'teacher') loadCourses()
+    else setCourses([])
+  }, [profile?.role, user?.id])
+
+  function resetCourseForm() {
+    setEditingCourseId(null)
+    setCourseTitle('')
+    setCourseDescription('')
+    setCourseSubject('')
+    setCourseLevel('')
+    setCourseTeacherId('')
+    setCourseStatus('draft')
+    setCourseFormOpen(false)
+    setCourseError('')
+  }
+
+  function openCourseForm(course = null) {
+    setEditingCourseId(course?.id || null)
+    setCourseTitle(course?.title || '')
+    setCourseDescription(course?.description || '')
+    setCourseSubject(course?.subject || '')
+    setCourseLevel(course?.level || '')
+    setCourseTeacherId(course?.teacher_id || (profile?.role === 'teacher' ? user.id : ''))
+    setCourseStatus(course?.status || 'draft')
+    setCourseError('')
+    setCourseNotice('')
+    setCourseFormOpen(true)
+  }
+
+  async function saveCourse(event) {
+    event.preventDefault()
+    if (!courseTitle.trim()) {
+      setCourseError('Enter a course title.')
+      return
+    }
+    setCourseBusy(true)
+    setCourseError('')
+    setCourseNotice('')
+    const payload = {
+      title: courseTitle.trim(),
+      description: courseDescription.trim() || null,
+      subject: courseSubject.trim() || null,
+      level: courseLevel.trim() || null,
+      status: courseStatus,
+      teacher_id: profile?.role === 'admin' ? (courseTeacherId || null) : user.id,
+    }
+    const query = editingCourseId
+      ? supabase.from('courses').update(payload).eq('id', editingCourseId)
+      : supabase.from('courses').insert(payload)
+    const { error } = await query
+    if (error) setCourseError(error.message)
+    else {
+      setCourseNotice(editingCourseId ? 'Course updated.' : 'Course created.')
+      resetCourseForm()
+      await loadCourses()
+    }
+    setCourseBusy(false)
+  }
+
+  async function setCoursePublication(course, nextStatus) {
+    setCourseBusy(true)
+    setCourseError('')
+    setCourseNotice('')
+    const { error } = await supabase
+      .from('courses')
+      .update({ status: nextStatus })
+      .eq('id', course.id)
+    if (error) setCourseError(error.message)
+    else {
+      setCourseNotice(nextStatus === 'published' ? 'Course published and available to students.' : 'Course moved to draft.')
+      await loadCourses()
+    }
+    setCourseBusy(false)
+  }
+
+  async function deleteCourse(course) {
+    if (!window.confirm(`Delete "${course.title}"? This cannot be undone.`)) return
+    setCourseBusy(true)
+    setCourseError('')
+    setCourseNotice('')
+    const { error } = await supabase.from('courses').delete().eq('id', course.id)
+    if (error) setCourseError(error.message)
+    else {
+      setCourseNotice('Course deleted.')
+      await loadCourses()
+    }
+    setCourseBusy(false)
+  }
+
+  const visibleCourses = courses.filter((course) => {
+    const query = courseSearch.trim().toLowerCase()
+    const matchesSearch = !query || [course.title, course.subject, course.level].some((value) => (value || '').toLowerCase().includes(query))
+    const matchesStatus = courseStatusFilter === 'all' || course.status === courseStatusFilter
+    return matchesSearch && matchesStatus
+  })
+
   async function createStudySession() {
     if (!user || !supabase) return
     setSessionLoading(true)
@@ -467,6 +610,77 @@ export default function App() {
               </section>
             ) : null}
             {role === 'teacher' || role === 'admin' ? (
+              <section className="courses-panel">
+                <div className="courses-heading">
+                  <div>
+                    <p className="eyebrow">ACADEMIC MANAGEMENT</p>
+                    <h2>Course management</h2>
+                    <p className="muted">{role === 'admin' ? 'Create courses and assign them to educators.' : 'Create and manage your own courses.'}</p>
+                  </div>
+                  <div className="courses-heading-actions">
+                    <button className="button button-quiet" onClick={loadCourses} disabled={coursesLoading}>↻ Refresh</button>
+                    <button className="button button-primary" onClick={() => openCourseForm()}>+ Create course</button>
+                  </div>
+                </div>
+                {courseNotice && <div className="notice notice-success" role="status">{courseNotice}</div>}
+                {courseError && <div className="notice notice-error" role="alert">{courseError}</div>}
+                {courseFormOpen && (
+                  <form className="course-form" onSubmit={saveCourse}>
+                    <div className="course-form-title">
+                      <div><h3>{editingCourseId ? 'Edit course' : 'Create a course'}</h3><p className="muted">Save as a draft first, then publish when ready.</p></div>
+                      <button type="button" className="text-button" onClick={resetCourseForm}>Close</button>
+                    </div>
+                    <label>Course title<input value={courseTitle} onChange={(event) => setCourseTitle(event.target.value)} placeholder="e.g. Introduction to Biology" required maxLength={140}/></label>
+                    <label>Description<textarea value={courseDescription} onChange={(event) => setCourseDescription(event.target.value)} placeholder="What will students learn?" rows={3}/></label>
+                    <div className="course-form-grid">
+                      <label>Subject<input value={courseSubject} onChange={(event) => setCourseSubject(event.target.value)} placeholder="e.g. Biology"/></label>
+                      <label>Level<input value={courseLevel} onChange={(event) => setCourseLevel(event.target.value)} placeholder="e.g. Beginner, JSS 2"/></label>
+                    </div>
+                    {role === 'admin' && (
+                      <label>Assign educator
+                        <select value={courseTeacherId} onChange={(event) => setCourseTeacherId(event.target.value)}>
+                          <option value="">Unassigned</option>
+                          {adminProfiles.filter((item) => item.role === 'teacher').map((item) => <option key={item.id} value={item.id}>{item.full_name || 'Unnamed educator'}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    <label>Publication status<select value={courseStatus} onChange={(event) => setCourseStatus(event.target.value)}><option value="draft">Draft</option><option value="published">Published</option></select></label>
+                    <div className="course-form-actions">
+                      <button type="button" className="button button-quiet" onClick={resetCourseForm}>Cancel</button>
+                      <button type="submit" className="button button-primary" disabled={courseBusy}>{courseBusy ? 'Saving…' : editingCourseId ? 'Save changes' : 'Create course'}</button>
+                    </div>
+                  </form>
+                )}
+                <div className="course-filters">
+                  <input value={courseSearch} onChange={(event) => setCourseSearch(event.target.value)} placeholder="Search courses…" aria-label="Search courses"/>
+                  <select value={courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value)} aria-label="Filter courses by status"><option value="all">All statuses</option><option value="draft">Drafts</option><option value="published">Published</option><option value="archived">Archived</option></select>
+                </div>
+                {coursesLoading && !courses.length ? <p className="muted small-copy">Loading courses…</p> : visibleCourses.length ? (
+                  <div className="course-list">
+                    {visibleCourses.map((course) => (
+                      <article className="course-row" key={course.id}>
+                        <div className="course-status-mark">{course.status === 'published' ? '✓' : '◷'}</div>
+                        <div className="course-row-main">
+                          <div className="course-row-title"><h3>{course.title}</h3><span className={`course-status status-${course.status}`}>{course.status}</span></div>
+                          <p>{course.description || 'No course description yet.'}</p>
+                          <small>{course.subject || 'General'} · {course.level || 'Level not set'} · {courseEnrollments[course.id] || 0} enrolled</small>
+                        </div>
+                        <div className="course-row-actions">
+                          <button className="text-button" onClick={() => openCourseForm(course)}>Edit</button>
+                          {course.status === 'published' ? (
+                            <button className="text-button" onClick={() => setCoursePublication(course, 'draft')} disabled={courseBusy}>Unpublish</button>
+                          ) : (
+                            <button className="text-button" onClick={() => setCoursePublication(course, 'published')} disabled={courseBusy}>Publish</button>
+                          )}
+                          {role === 'admin' && <button className="text-button danger-text" onClick={() => deleteCourse(course)} disabled={courseBusy}>Delete</button>}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : <p className="muted admin-empty">{courses.length ? 'No courses match these filters.' : 'No courses yet. Create your first course to get started.'}</p>}
+              </section>
+            ) : null}
+
               <article className="feature-card">
                 <span className="feature-icon">⌂</span>
                 <p className="eyebrow">EDUCATOR SPACE</p>
