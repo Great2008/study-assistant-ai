@@ -72,6 +72,8 @@ export default function App() {
   const [materialFilter, setMaterialFilter] = useState('all')
   const [materialActionId, setMaterialActionId] = useState(null)
   const [readingMaterial, setReadingMaterial] = useState(null)
+  const [materialProgress, setMaterialProgress] = useState([])
+  const [progressBusyId, setProgressBusyId] = useState(null)
 
 
 
@@ -478,8 +480,67 @@ export default function App() {
 
   useEffect(() => {
     if (user?.id && profile?.role) loadMaterials()
-    else setMaterials([])
+    else {
+      setMaterials([])
+      setMaterialProgress([])
+    }
   }, [user?.id, profile?.role])
+
+  async function loadMaterialProgress() {
+    if (!supabase || !user) return
+    const { data, error } = await supabase
+      .from('material_progress')
+      .select('id, material_id, completed, completed_at, updated_at')
+      .eq('user_id', user.id)
+    if (error) setMaterialError(error.message)
+    else setMaterialProgress(data || [])
+  }
+
+  useEffect(() => {
+    if (user?.id && profile?.role) loadMaterialProgress()
+    else setMaterialProgress([])
+  }, [user?.id, profile?.role])
+
+  async function toggleMaterialProgress(material) {
+    if (!supabase || !user) return
+    const current = materialProgress.find((item) => item.material_id === material.id)
+    const completed = !current?.completed
+    setProgressBusyId(material.id)
+    setMaterialError('')
+    setMaterialNotice('')
+    const now = new Date().toISOString()
+    const payload = {
+      user_id: user.id,
+      material_id: material.id,
+      completed,
+      completed_at: completed ? now : null,
+      updated_at: now,
+    }
+    const { data, error } = await supabase
+      .from('material_progress')
+      .upsert(payload, { onConflict: 'user_id,material_id' })
+      .select('id, material_id, completed, completed_at, updated_at')
+      .single()
+    if (error) setMaterialError(error.message)
+    else {
+      setMaterialProgress((items) => [
+        ...items.filter((item) => item.material_id !== material.id),
+        data,
+      ])
+      setMaterialNotice(completed ? 'Lesson marked as complete.' : 'Lesson marked as not complete.')
+    }
+    setProgressBusyId(null)
+  }
+
+  const progressByMaterial = new Map(materialProgress.map((item) => [item.material_id, item]))
+  const courseProgress = materials
+    .filter((item) => item.access_scope === 'course' && item.status === 'published' && item.course_id)
+    .reduce((groups, item) => {
+      if (!groups[item.course_id]) groups[item.course_id] = { total: 0, completed: 0, title: courses.find((course) => course.id === item.course_id)?.title || studentCourses.find((course) => course.id === item.course_id)?.title || 'Course' }
+      groups[item.course_id].total += 1
+      if (progressByMaterial.get(item.id)?.completed) groups[item.course_id].completed += 1
+      return groups
+    }, {})
 
   function resetMaterialForm() {
     setMaterialFormOpen(false)
@@ -910,6 +971,20 @@ export default function App() {
                 <input value={materialSearch} onChange={(event) => setMaterialSearch(event.target.value)} placeholder="Search learning materials…" aria-label="Search learning materials"/>
                 <select value={materialFilter} onChange={(event) => setMaterialFilter(event.target.value)} aria-label="Filter materials by access"><option value="all">All resources</option><option value="private">Private</option><option value="course">Course materials</option><option value="public">Public</option></select>
               </div>
+              {role === 'student' && Object.keys(courseProgress).length > 0 && (
+                <div className="course-progress-grid">
+                  {Object.entries(courseProgress).map(([courseId, progress]) => {
+                    const percent = progress.total ? Math.round((progress.completed / progress.total) * 100) : 0
+                    return (
+                      <article className="course-progress-card" key={courseId}>
+                        <div className="course-progress-heading"><strong>{progress.title}</strong><span>{percent}%</span></div>
+                        <div className="course-progress-track"><span style={{ width: `${percent}%` }} /></div>
+                        <small>{progress.completed} of {progress.total} learning resources completed</small>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
               {readingMaterial && (
                 <article className="material-reader">
                   <div className="course-form-title">
@@ -937,6 +1012,15 @@ export default function App() {
                         )}
                         {(item.owner_id === user.id || role === 'admin') && role !== 'student' && (
                           <button className="text-button" onClick={() => toggleMaterialPublication(item)} disabled={materialActionId === item.id}>{item.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+                        )}
+                        {role === 'student' && item.status === 'published' && (
+                          <button
+                            className={progressByMaterial.get(item.id)?.completed ? 'text-button progress-complete' : 'text-button'}
+                            onClick={() => toggleMaterialProgress(item)}
+                            disabled={progressBusyId === item.id}
+                          >
+                            {progressBusyId === item.id ? 'Saving…' : progressByMaterial.get(item.id)?.completed ? '✓ Completed' : 'Mark complete'}
+                          </button>
                         )}
                         {(item.owner_id === user.id || role === 'admin') && <button className="text-button danger-text" onClick={() => removeMaterial(item)} disabled={materialActionId === item.id}>Remove</button>}
                       </div>
