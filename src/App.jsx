@@ -56,6 +56,22 @@ export default function App() {
   const [enrollingCourseId, setEnrollingCourseId] = useState(null)
   const [studentCourseNotice, setStudentCourseNotice] = useState('')
   const [studentCourseError, setStudentCourseError] = useState('')
+  const [materials, setMaterials] = useState([])
+  const [materialsLoading, setMaterialsLoading] = useState(false)
+  const [materialBusy, setMaterialBusy] = useState(false)
+  const [materialNotice, setMaterialNotice] = useState('')
+  const [materialError, setMaterialError] = useState('')
+  const [materialFormOpen, setMaterialFormOpen] = useState(false)
+  const [materialTitle, setMaterialTitle] = useState('')
+  const [materialDescription, setMaterialDescription] = useState('')
+  const [materialCourseId, setMaterialCourseId] = useState('')
+  const [materialScope, setMaterialScope] = useState('private')
+  const [materialStatus, setMaterialStatus] = useState('draft')
+  const [materialFile, setMaterialFile] = useState(null)
+  const [materialSearch, setMaterialSearch] = useState('')
+  const [materialFilter, setMaterialFilter] = useState('all')
+  const [materialActionId, setMaterialActionId] = useState(null)
+
 
 
   useEffect(() => {
@@ -445,6 +461,149 @@ export default function App() {
 
   const enrolledCourseIds = new Set(myEnrollments.map((item) => item.course_id))
 
+  async function loadMaterials() {
+    if (!supabase || !user) return
+    setMaterialsLoading(true)
+    setMaterialError('')
+    const { data, error } = await supabase
+      .from('study_materials')
+      .select('id, owner_id, course_id, title, description, file_name, file_type, file_size, storage_path, access_scope, status, created_at')
+      .order('updated_at', { ascending: false })
+      .limit(200)
+    if (error) setMaterialError(error.message)
+    else setMaterials(data || [])
+    setMaterialsLoading(false)
+  }
+
+  useEffect(() => {
+    if (user?.id && profile?.role) loadMaterials()
+    else setMaterials([])
+  }, [user?.id, profile?.role])
+
+  function resetMaterialForm() {
+    setMaterialFormOpen(false)
+    setMaterialTitle('')
+    setMaterialDescription('')
+    setMaterialCourseId('')
+    setMaterialScope('private')
+    setMaterialStatus('draft')
+    setMaterialFile(null)
+    setMaterialError('')
+  }
+
+  async function saveMaterial(event) {
+    event.preventDefault()
+    if (!supabase || !user) return
+    const isEducator = profile?.role === 'teacher' || profile?.role === 'admin'
+    const scope = isEducator ? materialScope : 'private'
+    const status = isEducator ? materialStatus : 'draft'
+    if (!materialTitle.trim()) {
+      setMaterialError('Enter a title for this learning resource.')
+      return
+    }
+    if (scope === 'course' && !materialCourseId) {
+      setMaterialError('Choose a course for this resource.')
+      return
+    }
+    if (materialFile) {
+      const allowed = ['application/pdf', 'text/plain', 'text/markdown']
+      if (!allowed.includes(materialFile.type)) {
+        setMaterialError('Choose a PDF, TXT or Markdown file.')
+        return
+      }
+      if (materialFile.size > 8 * 1024 * 1024) {
+        setMaterialError('This file is larger than the 8 MB upload limit.')
+        return
+      }
+    }
+
+    setMaterialBusy(true)
+    setMaterialError('')
+    setMaterialNotice('')
+    let storagePath = null
+    try {
+      if (materialFile) {
+        const safeName = materialFile.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-100)
+        storagePath = `${user.id}/${crypto.randomUUID()}-${safeName}`
+        const { error: uploadError } = await supabase.storage
+          .from('study-documents')
+          .upload(storagePath, materialFile, { contentType: materialFile.type, upsert: false })
+        if (uploadError) throw uploadError
+      }
+
+      const { error: insertError } = await supabase
+        .from('study_materials')
+        .insert({
+          owner_id: user.id,
+          course_id: scope === 'course' ? materialCourseId : null,
+          title: materialTitle.trim(),
+          description: materialDescription.trim() || null,
+          file_name: materialFile?.name || null,
+          file_type: materialFile?.type || null,
+          file_size: materialFile?.size || null,
+          storage_path: storagePath,
+          access_scope: scope,
+          status,
+        })
+      if (insertError) {
+        if (storagePath) await supabase.storage.from('study-documents').remove([storagePath])
+        throw insertError
+      }
+
+      setMaterialNotice('Learning resource saved successfully.')
+      resetMaterialForm()
+      await loadMaterials()
+    } catch (error) {
+      setMaterialError(error.message || 'Unable to save this learning resource.')
+    } finally {
+      setMaterialBusy(false)
+    }
+  }
+
+  async function openMaterial(material) {
+    if (!material.storage_path) {
+      setMaterialNotice('This is a text lesson. Its content is shown in the description.')
+      return
+    }
+    setMaterialActionId(material.id)
+    setMaterialError('')
+    const { data, error } = await supabase.storage
+      .from('study-documents')
+      .createSignedUrl(material.storage_path, 300)
+    if (error) setMaterialError(error.message)
+    else window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+    setMaterialActionId(null)
+  }
+
+  async function removeMaterial(material) {
+    if (!window.confirm(`Remove "${material.title}" from your library?`)) return
+    setMaterialActionId(material.id)
+    setMaterialError('')
+    setMaterialNotice('')
+    if (material.storage_path) {
+      const { error: storageError } = await supabase.storage.from('study-documents').remove([material.storage_path])
+      if (storageError) {
+        setMaterialError(storageError.message)
+        setMaterialActionId(null)
+        return
+      }
+    }
+    const { error } = await supabase.from('study_materials').delete().eq('id', material.id)
+    if (error) setMaterialError(error.message)
+    else {
+      setMaterials((current) => current.filter((item) => item.id !== material.id))
+      setMaterialNotice('Learning resource removed.')
+    }
+    setMaterialActionId(null)
+  }
+
+  const visibleMaterials = materials.filter((item) => {
+    const query = materialSearch.trim().toLowerCase()
+    const matchesSearch = !query || [item.title, item.description, item.file_name].some((value) => (value || '').toLowerCase().includes(query))
+    const matchesFilter = materialFilter === 'all' || item.access_scope === materialFilter
+    return matchesSearch && matchesFilter
+  })
+
   async function createStudySession() {
     if (!user || !supabase) return
     setSessionLoading(true)
@@ -572,7 +731,7 @@ export default function App() {
               <p className="eyebrow">YOUR LIBRARY</p>
               <h2>Study materials</h2>
               <p>Keep your learning resources organised and ready for revision.</p>
-              <span className="coming-soon">Library coming next</span>
+              <span className="coming-soon">Your learning library is ready below</span>
             </article>
             <article className="feature-card">
               <span className="feature-icon">◎</span>
@@ -677,6 +836,83 @@ export default function App() {
                 ) : <p className="muted admin-empty">There are no published courses yet. Check back soon.</p>}
               </section>
             ) : null}
+            <section className="materials-panel">
+              <div className="courses-heading">
+                <div>
+                  <p className="eyebrow">LEARNING LIBRARY</p>
+                  <h2>Learning materials & lessons</h2>
+                  <p className="muted">{role === 'student' ? 'Your private resources and materials shared with your enrolled courses.' : 'Upload resources or create text lessons for your courses.'}</p>
+                </div>
+                <div className="courses-heading-actions">
+                  <button className="button button-quiet" onClick={loadMaterials} disabled={materialsLoading}>↻ Refresh</button>
+                  <button className="button button-primary" onClick={() => { setMaterialError(''); setMaterialNotice(''); setMaterialFormOpen((open) => !open) }}>+ Add material</button>
+                </div>
+              </div>
+              {materialNotice && <div className="notice notice-success" role="status">{materialNotice}</div>}
+              {materialError && <div className="notice notice-error" role="alert">{materialError}</div>}
+              {materialFormOpen && (
+                <form className="course-form" onSubmit={saveMaterial}>
+                  <div className="course-form-title">
+                    <div><h3>Add a learning resource</h3><p className="muted">Create a text lesson or attach a PDF, TXT or Markdown file (max 8 MB).</p></div>
+                    <button type="button" className="text-button" onClick={resetMaterialForm}>Close</button>
+                  </div>
+                  <label>Resource title<input value={materialTitle} onChange={(event) => setMaterialTitle(event.target.value)} placeholder="e.g. Cell Structure — Lesson 1" required maxLength={160}/></label>
+                  <label>Lesson content or description<textarea value={materialDescription} onChange={(event) => setMaterialDescription(event.target.value)} placeholder="Write lesson notes, learning objectives or a short description…" rows={5}/></label>
+                  <label>Attach a file (optional)
+                    <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" onChange={(event) => setMaterialFile(event.target.files?.[0] || null)}/>
+                  </label>
+                  {materialFile && <p className="material-file-hint">Selected: {materialFile.name} · {(materialFile.size / 1024 / 1024).toFixed(2)} MB</p>}
+                  {role !== 'student' && (
+                    <>
+                      <label>Where should this resource appear?
+                        <select value={materialScope} onChange={(event) => setMaterialScope(event.target.value)}>
+                          <option value="private">Private — only me</option>
+                          <option value="course">Course — enrolled students and educator</option>
+                          <option value="public">Public — all signed-in learners</option>
+                        </select>
+                      </label>
+                      {materialScope === 'course' && (
+                        <label>Course
+                          <select value={materialCourseId} onChange={(event) => setMaterialCourseId(event.target.value)} required>
+                            <option value="">Choose a course</option>
+                            {courses.filter((course) => course.status === 'published' || role === 'admin').map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      <label>Publication status<select value={materialStatus} onChange={(event) => setMaterialStatus(event.target.value)}><option value="draft">Draft</option><option value="published">Published</option></select></label>
+                    </>
+                  )}
+                  <div className="course-form-actions">
+                    <button type="button" className="button button-quiet" onClick={resetMaterialForm}>Cancel</button>
+                    <button type="submit" className="button button-primary" disabled={materialBusy}>{materialBusy ? 'Saving…' : 'Save resource'}</button>
+                  </div>
+                </form>
+              )}
+              <div className="course-filters">
+                <input value={materialSearch} onChange={(event) => setMaterialSearch(event.target.value)} placeholder="Search learning materials…" aria-label="Search learning materials"/>
+                <select value={materialFilter} onChange={(event) => setMaterialFilter(event.target.value)} aria-label="Filter materials by access"><option value="all">All resources</option><option value="private">Private</option><option value="course">Course materials</option><option value="public">Public</option></select>
+              </div>
+              {materialsLoading && !materials.length ? <p className="muted small-copy">Loading learning library…</p> : visibleMaterials.length ? (
+                <div className="material-list">
+                  {visibleMaterials.map((item) => (
+                    <article className="material-row" key={item.id}>
+                      <div className="material-icon">{item.file_type === 'application/pdf' ? 'PDF' : item.storage_path ? 'FILE' : 'NOTE'}</div>
+                      <div className="material-main">
+                        <div className="material-title-line"><h3>{item.title}</h3><span className={`course-status status-${item.status === 'published' ? 'published' : 'draft'}`}>{item.status}</span></div>
+                        <p>{item.description || item.file_name || 'Learning resource'}</p>
+                        <small>{item.access_scope === 'course' ? 'Course resource' : item.access_scope === 'public' ? 'Shared with learners' : 'Private'} · {item.file_name || 'Text lesson'} · {new Date(item.created_at).toLocaleDateString()}</small>
+                      </div>
+                      <div className="material-actions">
+                        {item.storage_path && <button className="text-button" onClick={() => openMaterial(item)} disabled={materialActionId === item.id}>{materialActionId === item.id ? 'Opening…' : 'Open'}</button>}
+                        {!item.storage_path && <span className="material-text-label">Text lesson</span>}
+                        {(item.owner_id === user.id || role === 'admin') && <button className="text-button danger-text" onClick={() => removeMaterial(item)} disabled={materialActionId === item.id}>Remove</button>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="muted admin-empty">{materials.length ? 'No resources match this filter.' : 'Your learning library is empty. Add a lesson or upload your first study document.'}</p>}
+              <p className="admin-footnote">Files are stored in a private bucket. Access is checked by Supabase before a short-lived viewing link is created. AI document extraction and indexing will be added separately.</p>
+            </section>
             {role === 'teacher' || role === 'admin' ? (
               <section className="courses-panel">
                 <div className="courses-heading">
