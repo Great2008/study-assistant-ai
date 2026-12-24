@@ -71,6 +71,7 @@ export default function App() {
   const [materialSearch, setMaterialSearch] = useState('')
   const [materialFilter, setMaterialFilter] = useState('all')
   const [materialActionId, setMaterialActionId] = useState(null)
+  const [readingMaterial, setReadingMaterial] = useState(null)
 
 
 
@@ -575,6 +576,23 @@ export default function App() {
     setMaterialActionId(null)
   }
 
+  async function toggleMaterialPublication(material) {
+    const nextStatus = material.status === 'published' ? 'draft' : 'published'
+    setMaterialActionId(material.id)
+    setMaterialError('')
+    setMaterialNotice('')
+    const { error } = await supabase
+      .from('study_materials')
+      .update({ status: nextStatus })
+      .eq('id', material.id)
+    if (error) setMaterialError(error.message)
+    else {
+      setMaterials((current) => current.map((item) => item.id === material.id ? { ...item, status: nextStatus } : item))
+      setMaterialNotice(nextStatus === 'published' ? 'Resource published.' : 'Resource moved back to draft.')
+    }
+    setMaterialActionId(null)
+  }
+
   async function removeMaterial(material) {
     if (!window.confirm(`Remove "${material.title}" from your library?`)) return
     setMaterialActionId(material.id)
@@ -892,6 +910,15 @@ export default function App() {
                 <input value={materialSearch} onChange={(event) => setMaterialSearch(event.target.value)} placeholder="Search learning materials…" aria-label="Search learning materials"/>
                 <select value={materialFilter} onChange={(event) => setMaterialFilter(event.target.value)} aria-label="Filter materials by access"><option value="all">All resources</option><option value="private">Private</option><option value="course">Course materials</option><option value="public">Public</option></select>
               </div>
+              {readingMaterial && (
+                <article className="material-reader">
+                  <div className="course-form-title">
+                    <div><p className="eyebrow">LESSON READER</p><h3>{readingMaterial.title}</h3></div>
+                    <button className="text-button" onClick={() => setReadingMaterial(null)}>Close</button>
+                  </div>
+                  <div className="material-reader-content">{readingMaterial.description || 'No lesson text was added for this resource.'}</div>
+                </article>
+              )}
               {materialsLoading && !materials.length ? <p className="muted small-copy">Loading learning library…</p> : visibleMaterials.length ? (
                 <div className="material-list">
                   {visibleMaterials.map((item) => (
@@ -903,8 +930,14 @@ export default function App() {
                         <small>{item.access_scope === 'course' ? 'Course resource' : item.access_scope === 'public' ? 'Shared with learners' : 'Private'} · {item.file_name || 'Text lesson'} · {new Date(item.created_at).toLocaleDateString()}</small>
                       </div>
                       <div className="material-actions">
-                        {item.storage_path && <button className="text-button" onClick={() => openMaterial(item)} disabled={materialActionId === item.id}>{materialActionId === item.id ? 'Opening…' : 'Open'}</button>}
-                        {!item.storage_path && <span className="material-text-label">Text lesson</span>}
+                        {item.storage_path ? (
+                          <button className="text-button" onClick={() => openMaterial(item)} disabled={materialActionId === item.id}>{materialActionId === item.id ? 'Opening…' : 'Open file'}</button>
+                        ) : (
+                          <button className="text-button" onClick={() => setReadingMaterial(item)}>Read lesson</button>
+                        )}
+                        {(item.owner_id === user.id || role === 'admin') && role !== 'student' && (
+                          <button className="text-button" onClick={() => toggleMaterialPublication(item)} disabled={materialActionId === item.id}>{item.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+                        )}
                         {(item.owner_id === user.id || role === 'admin') && <button className="text-button danger-text" onClick={() => removeMaterial(item)} disabled={materialActionId === item.id}>Remove</button>}
                       </div>
                     </article>
