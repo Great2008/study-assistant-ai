@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { checkHostedService, generateHostedAnswer } from './lib/hostedModel'
+import nigerianCurriculum from './data/nigerian-curriculum.json'
 
 function splitDocumentIntoChunks(source, maxLength = 1200, overlap = 180) {
   const text = (source || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 240000)
@@ -562,9 +563,10 @@ export default function App() {
   }, {})
 
   function rankRelevantChunks(question) {
-    const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter((term) => !retrievalStopWords.has(term)))]
+    const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{3,}]+/g) || []).filter((term) => !retrievalStopWords.has(term)))]
     if (!terms.length) return []
-    return documentChunks
+
+    const materialMatches = documentChunks
       .map((chunk) => {
         const material = materialById.get(chunk.material_id)
         if (!material || material.index_status !== 'indexed') return null
@@ -576,11 +578,65 @@ export default function App() {
         })
         const phrase = question.toLowerCase().trim()
         if (phrase.length > 8 && body.includes(phrase)) score += 8
-        return score > 0 ? { ...chunk, title: material.title, score } : null
+        return score > 0 ? { ...chunk, title: material.title, score, source_type: 'course_material' } : null
       })
       .filter(Boolean)
+
+    const curriculumEntries = []
+    for (const level of nigerianCurriculum.levels) {
+      const subjects = (level.subjects || []).map((subject) => {
+        const details = [subject.name, subject.group, subject.note, subject.eligibility, subject.optional ? 'optional subject' : ''].filter(Boolean).join(' — ')
+        return details
+      })
+      const groups = (level.subjectGroups || []).map((group) => group.name + ': ' + group.subjects.join(', '))
+      const core = level.coreSubjects ? ['Core and compulsory subjects: ' + level.coreSubjects.join(', ')] : []
+      const trades = level.tradeOptions ? ['Approved trade options: ' + level.tradeOptions.join('; ')] : []
+      const content = [
+        'Nigeria national curriculum. Authority: ' + nigerianCurriculum.metadata.authority + '. Version: ' + nigerianCurriculum.metadata.version + '.',
+        'Education level: ' + level.name + '. Classes: ' + level.classes.join(', ') + '.',
+        ...subjects,
+        ...groups,
+        ...core,
+        ...trades,
+        level.note || ''
+      ].filter(Boolean).join('\n')
+      curriculumEntries.push({
+        id: 'nigerian-curriculum-' + level.id,
+        material_id: 'nigerian-curriculum',
+        chunk_index: curriculumEntries.length,
+        title: 'Nigeria Curriculum — ' + level.name,
+        content,
+        source_type: 'national_curriculum'
+      })
+    }
+
+    curriculumEntries.push({
+      id: 'nigerian-curriculum-examinations',
+      material_id: 'nigerian-curriculum',
+      chunk_index: curriculumEntries.length,
+      title: 'Nigeria — National Examinations and Admission',
+      content: nigerianCurriculum.examinationFamilies.map((item) => item.name + ' — ' + item.level + '. ' + item.note).join('\n'),
+      source_type: 'national_curriculum'
+    })
+
+    const curriculumMatches = curriculumEntries.map((entry) => {
+      const body = (entry.title + '\n' + entry.content).toLowerCase()
+      let score = 0
+      terms.forEach((term) => {
+        const occurrences = body.split(term).length - 1
+        score += Math.min(occurrences, 4)
+      })
+      const phrase = question.toLowerCase().trim()
+      if (phrase.length > 8 && body.includes(phrase)) score += 8
+      return score > 0 ? { ...entry, score } : null
+    }).filter(Boolean)
+
+    return [...materialMatches, ...curriculumMatches]
       .sort((a, b) => b.score - a.score)
       .slice(0, 4)
+      .map(({ id, material_id, chunk_index, title, content, source_type }) => ({
+        id, material_id, chunk_index, title, content, source_type
+      }))
   }
 
 
