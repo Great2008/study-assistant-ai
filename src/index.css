@@ -370,3 +370,14 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .material-reader { margin: 16px 0; padding: 18px; border: 1px solid rgba(129, 185, 235, .24); border-radius: 13px; background: rgba(8, 17, 29, .48); }
 .material-reader h3 { margin: 0; color: #e7f0fa; font: 700 15px Manrope, sans-serif; }
 .material-reader-content { margin-top: 15px; color: #c2d0df; font-size: 12px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+
+/* Student lesson and course progress */
+.course-progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 16px 0; }
+.course-progress-card { padding: 14px; border: 1px solid rgba(129, 185, 235, .18); border-radius: 12px; background: rgba(8, 17, 29, .42); }
+.course-progress-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #dceafa; font-size: 11px; }
+.course-progress-heading span { color: #9bcdf5; font-weight: 800; font-variant-numeric: tabular-nums; }
+.course-progress-track { height: 6px; margin: 11px 0 8px; overflow: hidden; border-radius: 99px; background: rgba(145, 164, 186, .16); }
+.course-progress-track span { display: block; height: 100%; border-radius: inherit; background: #66b8ee; transition: width .2s ease; }
+.course-progress-card small { color: #8195aa; font-size: 9px; }
+.material-actions .progress-complete { color: #7fd6ad; }
