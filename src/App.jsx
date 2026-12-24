@@ -388,20 +388,6 @@ export default function App() {
     setCourseBusy(false)
   }
 
-  async function deleteCourse(course) {
-    if (!window.confirm(`Delete "${course.title}"? This cannot be undone.`)) return
-    setCourseBusy(true)
-    setCourseError('')
-    setCourseNotice('')
-    const { error } = await supabase.from('courses').delete().eq('id', course.id)
-    if (error) setCourseError(error.message)
-    else {
-      setCourseNotice('Course deleted.')
-      await loadCourses()
-    }
-    setCourseBusy(false)
-  }
-
   const visibleCourses = courses.filter((course) => {
     const query = courseSearch.trim().toLowerCase()
     const matchesSearch = !query || [course.title, course.subject, course.level].some((value) => (value || '').toLowerCase().includes(query))
@@ -669,10 +655,12 @@ export default function App() {
                           <button className="text-button" onClick={() => openCourseForm(course)}>Edit</button>
                           {course.status === 'published' ? (
                             <button className="text-button" onClick={() => setCoursePublication(course, 'draft')} disabled={courseBusy}>Unpublish</button>
+                          ) : course.status === 'archived' ? (
+                            <button className="text-button" onClick={() => setCoursePublication(course, 'draft')} disabled={courseBusy}>Restore</button>
                           ) : (
                             <button className="text-button" onClick={() => setCoursePublication(course, 'published')} disabled={courseBusy}>Publish</button>
                           )}
-                          {role === 'admin' && <button className="text-button danger-text" onClick={() => deleteCourse(course)} disabled={courseBusy}>Delete</button>}
+                          {role === 'admin' && course.status !== 'archived' && <button className="text-button danger-text" onClick={() => setCoursePublication(course, 'archived')} disabled={courseBusy}>Archive</button>}
                         </div>
                       </article>
                     ))}
