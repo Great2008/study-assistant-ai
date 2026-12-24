@@ -58,9 +58,9 @@ export default async function handler(req, res) {
         Authorization: 'Bearer ' + config.apiKey,
       },
       body: JSON.stringify({
-        model: 'qwen2.5-0.5b-instruct',
+        model: 'smollm2-135m-instruct',
         messages,
-        max_tokens: 480,
+        max_tokens: 160,
         temperature: 0.35,
       }),
       signal: AbortSignal.timeout(270_000),
@@ -74,7 +74,7 @@ export default async function handler(req, res) {
 
     const answer = payload?.choices?.[0]?.message?.content
     if (typeof answer !== 'string' || !answer.trim()) return json(res, 502, { error: 'The model returned an empty answer. Please try again.' })
-    return json(res, 200, { answer: answer.trim(), model: 'Qwen2.5-0.5B-Instruct', runtime: 'llama.cpp CPU' })
+    return json(res, 200, { answer: answer.trim(), model: 'SmolLM2-135M-Instruct', runtime: 'llama.cpp CPU' })
   } catch (error) {
     const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError'
     return json(res, timedOut ? 504 : 502, {
