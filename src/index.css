@@ -195,3 +195,53 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .chat-composer .button { justify-content: center; }
   .composer-note { text-align: left; }
 }
+
+
+/* Administrator dashboard */
+.admin-panel {
+  max-width: 1080px;
+  margin: 24px auto 0;
+  padding: 25px;
+  border: 1px solid rgba(129, 185, 235, .2);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(24, 47, 70, .78), rgba(17, 29, 46, .88));
+}
+.admin-heading, .admin-users-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.admin-heading .eyebrow { margin: 0 0 8px; }
+.admin-heading h2 { margin: 0; font: 700 22px Manrope, sans-serif; }
+.admin-heading .muted, .admin-users-heading .muted { margin: 6px 0 0; font-size: 11px; }
+.admin-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; margin: 22px 0 27px; }
+.admin-stats > div { display: grid; gap: 5px; padding: 15px; border: 1px solid rgba(180, 205, 230, .12); border-radius: 12px; background: rgba(8, 17, 29, .38); }
+.admin-stats strong { color: #eaf4ff; font: 800 25px Manrope, sans-serif; }
+.admin-stats span { color: #8fa4ba; font-size: 10px; }
+.admin-users-heading { margin-bottom: 14px; }
+.admin-users-heading h3 { margin: 0; font: 700 15px Manrope, sans-serif; }
+.admin-filters { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 10px; margin-bottom: 12px; }
+.admin-filters input, .admin-filters select, .admin-user-row select {
+  min-height: 40px; padding: 0 11px; border: 1px solid rgba(174, 199, 224, .17);
+  border-radius: 9px; outline: none; color: #e7f0fa; background: #0c1727; font: inherit; font-size: 11px;
+}
+.admin-filters input:focus, .admin-filters select:focus, .admin-user-row select:focus { border-color: #579bd5; }
+.admin-user-list { display: grid; gap: 7px; }
+.admin-user-row { display: grid; grid-template-columns: 34px minmax(110px, 1fr) auto 140px; align-items: center; gap: 11px; padding: 10px; border: 1px solid rgba(180, 205, 230, .1); border-radius: 11px; background: rgba(8, 17, 29, .32); }
+.admin-user-avatar { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; color: #b8dcfa; background: rgba(73, 135, 187, .22); font-size: 12px; font-weight: 700; }
+.admin-user-info { min-width: 0; display: grid; gap: 4px; }
+.admin-user-info strong { overflow: hidden; color: #e3edf8; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.admin-user-info small { color: #71869d; font-size: 9px; }
+.admin-role-tag { justify-self: start; padding: 5px 8px; border-radius: 99px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.role-admin { color: #c5b7ff; background: rgba(134, 105, 219, .15); }
+.role-teacher { color: #9fe2c7; background: rgba(64, 167, 126, .14); }
+.role-student { color: #a8d5fa; background: rgba(55, 119, 176, .15); }
+.admin-user-row select { min-height: 34px; font-size: 10px; }
+.admin-user-row select:disabled { opacity: .55; }
+.role-saving { color: #8dbce2; font-size: 9px; }
+.admin-footnote { margin: 15px 0 0; color: #71859b; font-size: 9px; line-height: 1.7; }
+.admin-empty { padding: 15px 0; font-size: 11px; }
+@media (max-width: 680px) {
+  .admin-panel { padding: 17px 12px; }
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-filters { grid-template-columns: 1fr; }
+  .admin-user-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px; }
+  .admin-user-row select { grid-column: 2 / 4; width: 100%; }
+  .role-saving { grid-column: 2 / 4; }
+}
