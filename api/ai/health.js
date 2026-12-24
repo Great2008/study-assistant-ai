@@ -1,4 +1,4 @@
-import { inferenceConfig, json, requireUser } from './_lib.js'
+import { inferenceConfig, json, requireUser } from '../../lib/server/ai.js'
 
 export const config = { maxDuration: 15 }
 
