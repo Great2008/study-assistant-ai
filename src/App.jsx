@@ -20,6 +20,13 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
+  const [sessions, setSessions] = useState([])
+  const [selectedSession, setSelectedSession] = useState(null)
+  const [chatMessages, setChatMessages] = useState([])
+  const [sessionLoading, setSessionLoading] = useState(false)
+  const [chatLoading, setChatLoading] = useState(false)
+  const [draftMessage, setDraftMessage] = useState('')
+  const [workspaceNotice, setWorkspaceNotice] = useState('')
 
   useEffect(() => {
     if (!supabase) {
@@ -156,6 +163,115 @@ export default function App() {
     setBusy(false)
   }
 
+  useEffect(() => {
+    if (!user || !supabase) {
+      setSessions([])
+      setSelectedSession(null)
+      return undefined
+    }
+
+    let alive = true
+    setSessionLoading(true)
+    supabase
+      .from('study_sessions')
+      .select('id, title, subject, status, started_at')
+      .eq('user_id', user.id)
+      .order('started_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!alive) return
+        if (error) setWorkspaceNotice(error.message)
+        else {
+          setSessions(data || [])
+          if (data?.length) setSelectedSession((current) => current || data[0])
+        }
+        setSessionLoading(false)
+      })
+
+    return () => { alive = false }
+  }, [user])
+
+  useEffect(() => {
+    if (!selectedSession || !supabase) {
+      setChatMessages([])
+      return undefined
+    }
+
+    let alive = true
+    setChatLoading(true)
+    supabase
+      .from('chat_messages')
+      .select('id, role, content, created_at')
+      .eq('session_id', selectedSession.id)
+      .order('created_at', { ascending: true })
+      .then(({ data, error }) => {
+        if (!alive) return
+        if (error) setWorkspaceNotice(error.message)
+        else setChatMessages(data || [])
+        setChatLoading(false)
+      })
+
+    return () => { alive = false }
+  }, [selectedSession])
+
+  async function createStudySession() {
+    if (!user || !supabase) return
+    setSessionLoading(true)
+    setWorkspaceNotice('')
+    const { data, error } = await supabase
+      .from('study_sessions')
+      .insert({ user_id: user.id, title: 'New study session', subject: null })
+      .select('id, title, subject, status, started_at')
+      .single()
+
+    if (error) setWorkspaceNotice(error.message)
+    else {
+      setSessions((current) => [data, ...current])
+      setSelectedSession(data)
+      setChatMessages([])
+    }
+    setSessionLoading(false)
+  }
+
+  async function sendStudyMessage(event) {
+    event.preventDefault()
+    const text = draftMessage.trim()
+    if (!text || !selectedSession || !user || !supabase) return
+
+    setChatLoading(true)
+    setWorkspaceNotice('')
+    const { data, error } = await supabase
+      .from('chat_messages')
+      .insert({
+        session_id: selectedSession.id,
+        user_id: user.id,
+        role: 'user',
+        content: text,
+      })
+      .select('id, role, content, created_at')
+      .single()
+
+    if (error) {
+      setWorkspaceNotice(error.message)
+    } else {
+      setChatMessages((current) => [...current, data])
+      setDraftMessage('')
+      if (selectedSession.title === 'New study session') {
+        const title = text.length > 46 ? text.slice(0, 43) + '…' : text
+        const { data: updated } = await supabase
+          .from('study_sessions')
+          .update({ title })
+          .eq('id', selectedSession.id)
+          .select('id, title, subject, status, started_at')
+          .single()
+        if (updated) {
+          setSelectedSession(updated)
+          setSessions((current) => current.map((item) => item.id === updated.id ? updated : item))
+        }
+      }
+    }
+    setChatLoading(false)
+  }
+
   if (!isSupabaseConfigured) {
     return (
       <main className="page-shell">
@@ -244,6 +360,91 @@ export default function App() {
             ) : null}
           </section>
         )}
+
+          <section className="workspace-panel">
+            <div className="workspace-heading">
+              <div>
+                <p className="eyebrow">STUDY WORKSPACE</p>
+                <h2>Your study sessions</h2>
+                <p className="muted">Start a topic, save your questions and return to them whenever you need.</p>
+              </div>
+              <button className="button button-primary new-session-button" onClick={createStudySession} disabled={sessionLoading}>
+                + New session
+              </button>
+            </div>
+
+            {workspaceNotice && <div className="notice notice-error" role="alert">{workspaceNotice}</div>}
+
+            <div className="workspace-grid">
+              <aside className="session-sidebar">
+                <div className="sidebar-label">RECENT SESSIONS</div>
+                {sessionLoading && !sessions.length ? (
+                  <p className="muted small-copy">Loading sessions…</p>
+                ) : sessions.length ? (
+                  sessions.map((session) => (
+                    <button
+                      key={session.id}
+                      className={selectedSession?.id === session.id ? 'session-item selected' : 'session-item'}
+                      onClick={() => setSelectedSession(session)}
+                    >
+                      <span className="session-item-icon">◷</span>
+                      <span><b>{session.title || 'Untitled session'}</b><small>{new Date(session.started_at).toLocaleDateString()}</small></span>
+                    </button>
+                  ))
+                ) : (
+                  <p className="muted small-copy">No sessions yet. Create one to begin.</p>
+                )}
+              </aside>
+
+              <section className="chat-panel">
+                {selectedSession ? (
+                  <>
+                    <div className="chat-header">
+                      <div><span className="status-dot" /> <b>{selectedSession.title || 'Study session'}</b></div>
+                      <span className="engine-status">AI engine: not connected</span>
+                    </div>
+                    <div className="chat-history">
+                      {chatLoading && !chatMessages.length && <p className="muted small-copy">Loading conversation…</p>}
+                      {!chatMessages.length && !chatLoading && (
+                        <div className="chat-empty">
+                          <span className="chat-empty-icon">✦</span>
+                          <h3>What are you studying today?</h3>
+                          <p>Your questions will be saved in this session. The AI response engine will be connected in the next build step.</p>
+                        </div>
+                      )}
+                      {chatMessages.map((message) => (
+                        <article className="chat-message user-message" key={message.id}>
+                          <span className="message-avatar">You</span>
+                          <div><small>You · {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small><p>{message.content}</p></div>
+                        </article>
+                      ))}
+                    </div>
+                    <form className="chat-composer" onSubmit={sendStudyMessage}>
+                      <textarea
+                        value={draftMessage}
+                        onChange={(event) => setDraftMessage(event.target.value)}
+                        placeholder="Write a question or topic you want to study…"
+                        rows={2}
+                        maxLength={6000}
+                      />
+                      <button className="button button-primary" type="submit" disabled={chatLoading || !draftMessage.trim()}>
+                        {chatLoading ? 'Saving…' : 'Save question'} <span>↑</span>
+                      </button>
+                    </form>
+                    <p className="composer-note">Your question is saved privately. AI-generated answers are not enabled yet.</p>
+                  </>
+                ) : (
+                  <div className="chat-empty">
+                    <span className="chat-empty-icon">✦</span>
+                    <h3>Begin a study session</h3>
+                    <p>Create a session to organise your questions and study notes.</p>
+                    <button className="button button-primary" onClick={createStudySession}>Create your first session</button>
+                  </div>
+                )}
+              </section>
+            </div>
+          </section>
+
         <footer className="page-footer">Study Assistant AI · Built for learners and educators.</footer>
       </main>
     )
