@@ -1,0 +1,339 @@
+{
+  "metadata": {
+    "title": "Nigeria National School Curriculum Subject Catalogue",
+    "country": "Nigeria",
+    "authority": "Nigerian Educational Research and Development Council (NERDC), Federal Ministry of Education",
+    "version": "Revised curriculum subject offerings announced 8 September 2025",
+    "sourceUrl": "https://www.nerdc.gov.ng/content_manager/Press%20Release%20On%20New%20FG%20Curriculum.pdf",
+    "purpose": "Subject recognition and curriculum navigation. This catalogue is not a substitute for the detailed official syllabus, scheme of work, state implementation circulars, or examination rules.",
+    "implementationNote": "The revised curriculum is introduced at the beginning of each three-year cycle: Primary 1, Primary 4, JSS1 and SS1. Schools may be at different transition stages.",
+    "scope": "National primary, junior secondary and senior secondary subject offerings. Tertiary programmes and examination-specific subject combinations are separate catalogues."
+  },
+  "levels": [
+    {
+      "id": "primary-1-3",
+      "name": "Primary 1–3",
+      "stage": "Primary",
+      "classes": [
+        "Primary 1",
+        "Primary 2",
+        "Primary 3"
+      ],
+      "minimumSubjects": 9,
+      "maximumSubjects": 10,
+      "subjects": [
+        {
+          "name": "English Studies",
+          "group": "Languages"
+        },
+        {
+          "name": "Mathematics",
+          "group": "Mathematics"
+        },
+        {
+          "name": "Nigerian Languages",
+          "group": "Languages",
+          "note": "One Nigerian language"
+        },
+        {
+          "name": "Basic Science",
+          "group": "Science"
+        },
+        {
+          "name": "Physical and Health Education",
+          "group": "Health and Physical Education"
+        },
+        {
+          "name": "Christian Religious Studies (CRS)",
+          "group": "Religious Studies",
+          "eligibility": "For Christian pupils"
+        },
+        {
+          "name": "Islamic Studies (IS)",
+          "group": "Religious Studies",
+          "eligibility": "For Muslim pupils"
+        },
+        {
+          "name": "Nigerian History",
+          "group": "Humanities"
+        },
+        {
+          "name": "Social and Citizenship Studies",
+          "group": "Social Studies"
+        },
+        {
+          "name": "Cultural and Creative Arts (CCA)",
+          "group": "Arts"
+        },
+        {
+          "name": "Arabic Language",
+          "group": "Languages",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "primary-4-6",
+      "name": "Primary 4–6",
+      "stage": "Primary",
+      "classes": [
+        "Primary 4",
+        "Primary 5",
+        "Primary 6"
+      ],
+      "minimumSubjects": 11,
+      "maximumSubjects": 13,
+      "subjects": [
+        {
+          "name": "English Studies",
+          "group": "Languages"
+        },
+        {
+          "name": "Mathematics",
+          "group": "Mathematics"
+        },
+        {
+          "name": "Nigerian Languages",
+          "group": "Languages",
+          "note": "One Nigerian language"
+        },
+        {
+          "name": "Basic Science and Technology",
+          "group": "Science and Technology"
+        },
+        {
+          "name": "Physical and Health Education",
+          "group": "Health and Physical Education"
+        },
+        {
+          "name": "Basic Digital Literacy",
+          "group": "Digital Technology"
+        },
+        {
+          "name": "Christian Religious Studies (CRS)",
+          "group": "Religious Studies",
+          "eligibility": "For Christian pupils"
+        },
+        {
+          "name": "Islamic Studies (IS)",
+          "group": "Religious Studies",
+          "eligibility": "For Muslim pupils"
+        },
+        {
+          "name": "Nigerian History",
+          "group": "Humanities"
+        },
+        {
+          "name": "Social and Citizenship Studies",
+          "group": "Social Studies"
+        },
+        {
+          "name": "Cultural and Creative Arts (CCA)",
+          "group": "Arts"
+        },
+        {
+          "name": "Pre-vocational Studies",
+          "group": "Pre-vocational"
+        },
+        {
+          "name": "French",
+          "group": "Languages",
+          "optional": true
+        },
+        {
+          "name": "Arabic Language",
+          "group": "Languages",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "jss-1-3",
+      "name": "Junior Secondary School 1–3",
+      "stage": "Junior Secondary",
+      "classes": [
+        "JSS 1",
+        "JSS 2",
+        "JSS 3"
+      ],
+      "minimumSubjects": 12,
+      "maximumSubjects": 14,
+      "subjects": [
+        {
+          "name": "English Studies",
+          "group": "Languages"
+        },
+        {
+          "name": "Mathematics",
+          "group": "Mathematics"
+        },
+        {
+          "name": "Nigerian Languages",
+          "group": "Languages",
+          "note": "One Nigerian language"
+        },
+        {
+          "name": "Intermediate Science",
+          "group": "Science"
+        },
+        {
+          "name": "Physical and Health Education",
+          "group": "Health and Physical Education"
+        },
+        {
+          "name": "Digital Technologies",
+          "group": "Digital Technology"
+        },
+        {
+          "name": "Christian Religious Studies (CRS)",
+          "group": "Religious Studies",
+          "eligibility": "For Christian pupils"
+        },
+        {
+          "name": "Islamic Studies (IS)",
+          "group": "Religious Studies",
+          "eligibility": "For Muslim pupils"
+        },
+        {
+          "name": "Nigerian History",
+          "group": "Humanities"
+        },
+        {
+          "name": "Social and Citizenship Studies",
+          "group": "Social Studies"
+        },
+        {
+          "name": "Cultural and Creative Arts (CCA)",
+          "group": "Arts"
+        },
+        {
+          "name": "Business Studies",
+          "group": "Business"
+        },
+        {
+          "name": "Trade Subject",
+          "group": "Vocational",
+          "note": "Choose one approved trade subject from the options listed for JSS."
+        },
+        {
+          "name": "French",
+          "group": "Languages",
+          "optional": true
+        },
+        {
+          "name": "Arabic Language",
+          "group": "Languages",
+          "optional": true
+        }
+      ],
+      "tradeOptions": [
+        "Solar Photovoltaic Installation and Maintenance",
+        "Fashion Design and Garment Making",
+        "Livestock Farming",
+        "Beauty and Cosmetology",
+        "Computer Hardware and GSM Repairs",
+        "Horticulture and Crop Production"
+      ]
+    },
+    {
+      "id": "sss-1-3",
+      "name": "Senior Secondary School 1–3",
+      "stage": "Senior Secondary",
+      "classes": [
+        "SS 1",
+        "SS 2",
+        "SS 3"
+      ],
+      "coreSubjects": [
+        "English Language",
+        "General Mathematics",
+        "One Trade Subject",
+        "Citizenship and Heritage Studies",
+        "Digital Technologies"
+      ],
+      "subjectGroups": [
+        {
+          "name": "Science",
+          "subjects": [
+            "Biology",
+            "Chemistry",
+            "Physics",
+            "Agriculture",
+            "Further Mathematics",
+            "Physical Education",
+            "Health Education",
+            "Foods and Nutrition",
+            "Geography",
+            "Technical Drawing"
+          ]
+        },
+        {
+          "name": "Humanities",
+          "subjects": [
+            "Nigerian History",
+            "Government",
+            "Christian Religious Studies",
+            "Islamic Studies",
+            "One Nigerian Language",
+            "French",
+            "Arabic",
+            "Visual Arts",
+            "Music",
+            "Literature in English",
+            "Home Management",
+            "Catering Craft"
+          ]
+        },
+        {
+          "name": "Business",
+          "subjects": [
+            "Accounting",
+            "Commerce",
+            "Marketing",
+            "Economics"
+          ]
+        }
+      ],
+      "tradeOptions": [
+        "Solar Photovoltaic Installation and Maintenance",
+        "Fashion Design and Garment Making",
+        "Livestock Farming",
+        "Beauty and Cosmetology",
+        "Computer Hardware and GSM Repairs",
+        "Horticulture and Crop Production"
+      ],
+      "note": "The subject groups are offerings, not a claim that every learner takes every elective. Students select subjects according to approved combinations and school availability."
+    }
+  ],
+  "examinationFamilies": [
+    {
+      "name": "Basic Education Certificate Examination (BECE)",
+      "level": "End of junior secondary",
+      "note": "Subject registration and examination rules should be checked against the relevant examination body and current year."
+    },
+    {
+      "name": "WAEC Senior School Certificate Examination (WASSCE)",
+      "level": "Senior secondary",
+      "note": "Candidate subject combinations and syllabuses are examination-specific; do not infer them solely from the school curriculum."
+    },
+    {
+      "name": "NECO Senior School Certificate Examination (SSCE)",
+      "level": "Senior secondary",
+      "note": "Candidate subject combinations and syllabuses are examination-specific; verify current NECO requirements."
+    },
+    {
+      "name": "JAMB Unified Tertiary Matriculation Examination (UTME)",
+      "level": "Tertiary admission",
+      "note": "UTME subject combinations depend on the chosen course and current JAMB brochure. Use the official JAMB eligibility checker."
+    },
+    {
+      "name": "NABTEB",
+      "level": "Technical and vocational",
+      "note": "Technical and vocational examination offerings are maintained separately."
+    }
+  ],
+  "tertiaryScope": {
+    "included": false,
+    "note": "University, polytechnic, college of education and other tertiary programmes are not a single nationwide school-subject list. Add a separate programme and course catalogue sourced from each institution and relevant regulator."
+  }
+}
