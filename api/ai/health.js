@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     if (!response.ok) {
       return json(res, 503, { ready: false, error: payload?.error?.message || 'The AI model is starting or temporarily unavailable.' })
     }
-    return json(res, 200, { ready: true, model: 'SmolLM2-135M-Instruct', runtime: 'llama.cpp CPU' })
+    return json(res, 200, { ready: true, model: 'Qwen2.5-1.5B-Instruct', runtime: 'llama.cpp CPU' })
   } catch {
     return json(res, 503, { ready: false, error: 'The hosted AI service is asleep or unreachable. It may need time to wake up.' })
   }
