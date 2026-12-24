@@ -565,7 +565,7 @@ export default function App() {
     return documentChunks
       .map((chunk) => {
         const material = materialById.get(chunk.material_id)
-        if (!material) return null
+        if (!material || material.index_status !== 'indexed') return null
         const body = chunk.content.toLowerCase()
         let score = 0
         terms.forEach((term) => {
@@ -718,6 +718,7 @@ export default function App() {
       await loadDocumentChunks()
     } catch (error) {
       const reason = error.message || 'Document indexing failed.'
+      await supabase.from('document_chunks').delete().eq('material_id', material.id)
       await supabase.from('study_materials')
         .update({ index_status: 'failed', index_error: reason.slice(0, 500) })
         .eq('id', material.id)
@@ -1201,7 +1202,9 @@ export default function App() {
                         ) : (
                           <button className="text-button" onClick={() => setReadingMaterial(item)}>Read lesson</button>
                         )}
-                        <button className="text-button" onClick={() => indexMaterial(item)} disabled={indexBusyId === item.id || (!item.storage_path && !item.description)}>{indexBusyId === item.id ? 'Indexing…' : item.index_status === 'indexed' ? 'Re-index' : 'Index for search'}</button>
+                        {(item.owner_id === user.id || role === 'admin') && (
+                          <button className="text-button" onClick={() => indexMaterial(item)} disabled={indexBusyId === item.id || (!item.storage_path && !item.description)}>{indexBusyId === item.id ? 'Indexing…' : item.index_status === 'indexed' ? 'Re-index' : 'Index for search'}</button>
+                        )}
                         {(item.owner_id === user.id || role === 'admin') && role !== 'student' && (
                           <button className="text-button" onClick={() => toggleMaterialPublication(item)} disabled={materialActionId === item.id}>{item.status === 'published' ? 'Unpublish' : 'Publish'}</button>
                         )}
