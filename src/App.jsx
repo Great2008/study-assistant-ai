@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
-import { generateBrowserAnswer, loadBrowserModel } from './lib/browserModel'
+import { checkHostedService, generateHostedAnswer } from './lib/hostedModel'
 
 function splitDocumentIntoChunks(source, maxLength = 1200, overlap = 180) {
   const text = (source || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 240000)
@@ -894,25 +894,18 @@ export default function App() {
     setSessionLoading(false)
   }
 
-  async function checkBrowserModel() {
+  async function checkHostedModel() {
     setModelBusy(true)
-    setModelNotice('Preparing the on-device AI model. The first download can be large; keep this page open and use Wi-Fi if possible.')
+    setModelNotice('Checking the self-hosted AI service…')
     setModelStatus('loading')
     try {
-      const result = await loadBrowserModel((event) => {
-        if (event.status === 'fallback') {
-          setModelNotice(event.message)
-        } else if (event.status === 'progress' && event.file && Number.isFinite(event.progress)) {
-          setModelNotice('Downloading model files: ' + Math.round(event.progress) + '% · ' + event.file)
-        } else if (event.status === 'done' && event.file) {
-          setModelNotice('Loaded ' + event.file + '. Finishing setup…')
-        }
-      })
+      const result = await checkHostedService()
+      if (!result.ready) throw new Error(result.error || 'The AI service is not ready yet.')
       setModelStatus('ready')
-      setModelNotice('Model ready on this device using ' + result.backend + '. The browser can reuse cached model files on later visits.')
+      setModelNotice('Hosted model is ready. Questions will be processed by our self-hosted Qwen model.')
     } catch (error) {
       setModelStatus('error')
-      setModelNotice('Could not load the on-device model: ' + (error.message || 'Unknown model error') + ' Check your connection, browser compatibility and available device memory.')
+      setModelNotice(error.message || 'The hosted AI service is unavailable. It may be waking up.')
     } finally {
       setModelBusy(false)
     }
@@ -965,17 +958,8 @@ export default function App() {
     try {
       setModelBusy(true)
       setModelStatus('generating')
-      setModelNotice('Preparing your answer on this device…')
-      const result = await generateBrowserAnswer({
-        question: text,
-        sources,
-        onProgress: (event) => {
-          if (event.status === 'fallback') setModelNotice(event.message)
-          else if (event.status === 'progress' && event.file && Number.isFinite(event.progress)) {
-            setModelNotice('Loading model files: ' + Math.round(event.progress) + '% · ' + event.file)
-          }
-        },
-      })
+      setModelNotice('Sending your question to the self-hosted AI service…')
+      const result = await generateHostedAnswer({ question: text, sources })
       const { data: savedAnswer, error: saveAnswerError } = await supabase
         .from('chat_messages')
         .insert({
@@ -998,7 +982,7 @@ export default function App() {
         setModelNotice('Answer generated on this device, but it could not be saved to chat history: ' + saveAnswerError.message)
       } else {
         setChatMessages((current) => [...current, savedAnswer])
-        setModelNotice('Answered on this device using ' + result.backend + '.')
+        setModelNotice('Answered by our self-hosted Qwen model using llama.cpp CPU inference.')
       }
       setModelStatus('ready')
     } catch (modelError) {
@@ -1009,6 +993,10 @@ export default function App() {
       setChatLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (user?.id) checkHostedModel()
+  }, [user?.id])
 
   if (!isSupabaseConfigured) {
     return (
@@ -1418,7 +1406,7 @@ export default function App() {
                   <>
                     <div className="chat-header">
                       <div><span className="status-dot" /> <b>{selectedSession.title || 'Study session'}</b></div>
-                      <span className={modelStatus === 'ready' ? 'engine-status model-ready' : 'engine-status'}>{modelStatus === 'ready' ? 'On-device AI · Qwen 0.5B' : modelStatus === 'loading' || modelStatus === 'generating' ? 'AI preparing…' : 'On-device AI not loaded'}</span>
+                      <span className={modelStatus === 'ready' ? 'engine-status model-ready' : 'engine-status'}>{modelStatus === 'ready' ? 'Self-hosted AI · Qwen 0.5B' : modelStatus === 'loading' || modelStatus === 'generating' ? 'AI preparing…' : 'Hosted AI unavailable'}</span>
                     </div>
                     <div className="chat-history">
                       {chatLoading && !chatMessages.length && <p className="muted small-copy">Loading conversation…</p>}
@@ -1445,24 +1433,24 @@ export default function App() {
                             <p>{source.content}</p>
                           </article>
                         )) : <p className="muted small-copy">No matching indexed passages found. Add and index relevant course materials to improve document search.</p>}
-                        <p className="composer-note">These passages are supplied to the on-device model as study context. Check the source references in its answer.</p>
+                        <p className="composer-note">These passages are supplied to the self-hosted model as study context. Check the source references in its answer.</p>
                       </section>
                     )}
                     <section className="model-setup">
                       <button type="button" className="model-setup-toggle" onClick={() => setModelSettingsOpen((open) => !open)}>
-                        <span><b>On-device AI model</b><small>Hugging Face · runs in this browser · no AI API bill</small></span>
+                        <span><b>Self-hosted AI model</b><small>Hugging Face Space · llama.cpp CPU · free-first hosting</small></span>
                         <span>{modelSettingsOpen ? 'Hide details −' : 'Model details +'}</span>
                       </button>
                       {modelSettingsOpen && (
                         <div className="model-setup-body">
                           <div className="model-info-row"><span>Model</span><strong>Qwen2.5 · 0.5B Instruct</strong></div>
-                          <div className="model-info-row"><span>Runtime</span><strong>Transformers.js · WebGPU / CPU fallback</strong></div>
+                          <div className="model-info-row"><span>Runtime</span><strong>llama.cpp · hosted CPU inference</strong></div>
                           <div className="model-setup-actions">
-                            <button type="button" className="button button-quiet" onClick={checkBrowserModel} disabled={modelBusy || modelStatus === 'ready'}>{modelBusy ? 'Loading model…' : modelStatus === 'ready' ? 'Model ready' : 'Load AI model'}</button>
-                            <span className={modelStatus === 'ready' ? 'model-state model-state-ok' : modelStatus === 'error' ? 'model-state model-state-error' : 'model-state'}>{modelStatus === 'ready' ? 'Ready' : modelStatus === 'loading' ? 'Downloading' : modelStatus === 'generating' ? 'Generating' : modelStatus === 'error' ? 'Unavailable' : 'Not loaded'}</span>
+                            <button type="button" className="button button-quiet" onClick={checkHostedModel} disabled={modelBusy}>{modelBusy ? 'Checking service…' : modelStatus === 'ready' ? 'Check again' : 'Check AI service'}</button>
+                            <span className={modelStatus === 'ready' ? 'model-state model-state-ok' : modelStatus === 'error' ? 'model-state model-state-error' : 'model-state'}>{modelStatus === 'ready' ? 'Ready' : modelStatus === 'loading' ? 'Checking' : modelStatus === 'generating' ? 'Generating' : modelStatus === 'error' ? 'Unavailable' : 'Not loaded'}</span>
                           </div>
                           {modelNotice && <p className={modelStatus === 'error' ? 'model-notice model-notice-error' : 'model-notice'} role="status">{modelNotice}</p>}
-                          <p className="model-help">The model downloads from Hugging Face and runs on the learner’s own device. The first download is large and requires internet; later visits may reuse the browser cache. Performance depends on device memory and browser support. No model API key or paid inference service is used.</p>
+                          <p className="model-help">The model runs on our hosted CPU service. Free hosting may sleep or restart, so the first request can take longer while it wakes and loads the model. Study passages are sent through an authenticated server proxy; the inference API key stays on the server and is never exposed in the browser.</p>
                         </div>
                       )}
                     </section>
@@ -1478,7 +1466,7 @@ export default function App() {
                         {chatLoading ? (modelBusy ? 'Thinking…' : 'Searching…') : modelStatus === 'ready' ? 'Ask AI' : 'Ask AI & find sources'} <span>↑</span>
                       </button>
                     </form>
-                    <p className="composer-note">Your questions and AI replies are saved to your account. AI inference runs on this device; no paid AI API is used.</p>
+                    <p className="composer-note">Your questions and AI replies are saved to your account. AI inference runs on our self-hosted service; no paid AI API is used.</p>
                   </>
                 ) : (
                   <div className="chat-empty">
