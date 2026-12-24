@@ -563,7 +563,7 @@ export default function App() {
   }, {})
 
   function rankRelevantChunks(question) {
-    const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{3,}]+/g) || []).filter((term) => !retrievalStopWords.has(term)))]
+    const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter((term) => !retrievalStopWords.has(term)))]
     if (!terms.length) return []
 
     const materialMatches = documentChunks
