@@ -120,8 +120,27 @@ export default function App() {
   const [documentChunks, setDocumentChunks] = useState([])
   const [retrievedSources, setRetrievedSources] = useState([])
   const [retrievalQuery, setRetrievalQuery] = useState('')
+  const [modelUrl, setModelUrl] = useState(() => {
+    try { return window.localStorage.getItem('study-ai-model-url') || 'http://localhost:11434' } catch { return 'http://localhost:11434' }
+  })
+  const [modelName, setModelName] = useState(() => {
+    try { return window.localStorage.getItem('study-ai-model-name') || 'qwen2.5:0.5b' } catch { return 'qwen2.5:0.5b' }
+  })
+  const [modelStatus, setModelStatus] = useState('not_checked')
+  const [modelNotice, setModelNotice] = useState('')
+  const [modelBusy, setModelBusy] = useState(false)
+  const [modelSettingsOpen, setModelSettingsOpen] = useState(true)
 
 
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('study-ai-model-url', modelUrl)
+      window.localStorage.setItem('study-ai-model-name', modelName)
+    } catch {
+      // Keep the settings in memory when browser storage is unavailable.
+    }
+  }, [modelUrl, modelName])
 
   useEffect(() => {
     if (!supabase) {
@@ -891,6 +910,65 @@ export default function App() {
     setSessionLoading(false)
   }
 
+  async function checkLocalModel() {
+    const baseUrl = modelUrl.trim().replace(/\/+$/, '')
+    if (!baseUrl || !modelName.trim()) {
+      setModelNotice('Enter the Ollama address and model name.')
+      setModelStatus('error')
+      return
+    }
+    setModelBusy(true)
+    setModelNotice('')
+    setModelStatus('checking')
+    try {
+      const response = await fetch(baseUrl + '/api/tags')
+      if (!response.ok) throw new Error('Ollama returned HTTP ' + response.status + '.')
+      const data = await response.json()
+      const models = (data.models || []).map((item) => item.name)
+      const found = models.some((name) => name === modelName.trim() || name.startsWith(modelName.trim() + ':'))
+      if (!found) {
+        setModelStatus('missing_model')
+        setModelNotice('Ollama is reachable, but "' + modelName.trim() + '" is not installed. On the Ollama computer, run: ollama pull ' + modelName.trim())
+      } else {
+        setModelStatus('connected')
+        setModelNotice('Connected. ' + modelName.trim() + ' is available locally.')
+      }
+    } catch (error) {
+      setModelStatus('error')
+      setModelNotice('Could not reach Ollama. Check that it is running and allows requests from this website. ' + error.message)
+    } finally {
+      setModelBusy(false)
+    }
+  }
+
+  async function generateLocalAnswer(question, sources) {
+    const baseUrl = modelUrl.trim().replace(/\/+$/, '')
+    const sourceText = sources.map((source, index) =>
+      '[Source ' + (index + 1) + ': ' + source.title + ', passage ' + (source.chunk_index + 1) + ']\n' + source.content
+    ).join('\n\n')
+    const response = await fetch(baseUrl + '/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: modelName.trim(),
+        stream: false,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are Study Assistant AI, a careful tutor. Explain concepts clearly for a student. Use supplied study-document passages as the primary source when relevant. Cite supporting passages as [Source 1], [Source 2], etc. Never invent citations or claim a document says something absent from the passages. If the passages do not contain the answer, say so clearly, then optionally give general knowledge and label it as such. If no passages are supplied, answer from general knowledge and say that no course source was retrieved. Be accurate, structured, encouraging, and concise.\n\nRETRIEVED STUDY MATERIALS:\n' + (sourceText || 'No matching passages were retrieved.'),
+          },
+          { role: 'user', content: question },
+        ],
+        options: { temperature: 0.3, num_ctx: 4096 },
+      }),
+    })
+    if (!response.ok) throw new Error('Ollama returned HTTP ' + response.status + '.')
+    const data = await response.json()
+    const answer = data && data.message && data.message.content && data.message.content.trim()
+    if (!answer) throw new Error('The model returned an empty answer.')
+    return answer
+  }
+
   async function sendStudyMessage(event) {
     event.preventDefault()
     const text = draftMessage.trim()
@@ -911,26 +989,51 @@ export default function App() {
 
     if (error) {
       setWorkspaceNotice(error.message)
-    } else {
-      setChatMessages((current) => [...current, data])
-      setRetrievalQuery(text)
-      setRetrievedSources(rankRelevantChunks(text))
-      setDraftMessage('')
-      if (selectedSession.title === 'New study session') {
-        const title = text.length > 46 ? text.slice(0, 43) + '…' : text
-        const { data: updated } = await supabase
-          .from('study_sessions')
-          .update({ title })
-          .eq('id', selectedSession.id)
-          .select('id, title, subject, status, started_at')
-          .single()
-        if (updated) {
-          setSelectedSession(updated)
-          setSessions((current) => current.map((item) => item.id === updated.id ? updated : item))
-        }
+      setChatLoading(false)
+      return
+    }
+
+    const sources = rankRelevantChunks(text)
+    setChatMessages((current) => [...current, data])
+    setRetrievalQuery(text)
+    setRetrievedSources(sources)
+    setDraftMessage('')
+
+    if (selectedSession.title === 'New study session') {
+      const title = text.length > 46 ? text.slice(0, 43) + '…' : text
+      const { data: updated } = await supabase
+        .from('study_sessions')
+        .update({ title })
+        .eq('id', selectedSession.id)
+        .select('id, title, subject, status, started_at')
+        .single()
+      if (updated) {
+        setSelectedSession(updated)
+        setSessions((current) => current.map((item) => item.id === updated.id ? updated : item))
       }
     }
-    setChatLoading(false)
+
+    try {
+      setModelBusy(true)
+      setModelStatus('generating')
+      setModelNotice('Generating a response on your connected local model…')
+      const answer = await generateLocalAnswer(text, sources)
+      setChatMessages((current) => [...current, {
+        id: 'local-answer-' + Date.now(),
+        role: 'assistant',
+        content: answer,
+        created_at: new Date().toISOString(),
+        localOnly: true,
+      }])
+      setModelStatus('connected')
+      setModelNotice('Answered by ' + modelName.trim() + ' on your local Ollama host.')
+    } catch (modelError) {
+      setModelStatus('error')
+      setModelNotice('Your question and source search were saved, but the model did not respond: ' + modelError.message)
+    } finally {
+      setModelBusy(false)
+      setChatLoading(false)
+    }
   }
 
   if (!isSupabaseConfigured) {
@@ -1341,7 +1444,7 @@ export default function App() {
                   <>
                     <div className="chat-header">
                       <div><span className="status-dot" /> <b>{selectedSession.title || 'Study session'}</b></div>
-                      <span className="engine-status">Document search ready · Local model pending</span>
+                      <span className={modelStatus === 'connected' ? 'engine-status model-ready' : 'engine-status'}>{modelStatus === 'connected' ? 'Local AI · ' + modelName : 'Local model not connected'}</span>
                     </div>
                     <div className="chat-history">
                       {chatLoading && !chatMessages.length && <p className="muted small-copy">Loading conversation…</p>}
@@ -1353,9 +1456,9 @@ export default function App() {
                         </div>
                       )}
                       {chatMessages.map((message) => (
-                        <article className="chat-message user-message" key={message.id}>
-                          <span className="message-avatar">You</span>
-                          <div><small>You · {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small><p>{message.content}</p></div>
+                        <article className={message.role === 'assistant' ? 'chat-message assistant-message' : 'chat-message user-message'} key={message.id}>
+                          <span className="message-avatar">{message.role === 'assistant' ? 'AI' : 'You'}</span>
+                          <div><small>{message.role === 'assistant' ? 'Study Assistant AI' : 'You'} · {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}{message.localOnly ? ' · local reply' : ''}</small><p>{message.content}</p></div>
                         </article>
                       ))}
                     </div>
@@ -1368,9 +1471,31 @@ export default function App() {
                             <p>{source.content}</p>
                           </article>
                         )) : <p className="muted small-copy">No matching indexed passages found. Add and index relevant course materials to improve document search.</p>}
-                        <p className="composer-note">These are source excerpts, not an AI-generated answer. The local language model is not connected yet.</p>
+                        <p className="composer-note">These passages are supplied to your local model as study context. Check the source references in its answer.</p>
                       </section>
                     )}
+                    <section className="model-setup">
+                      <button type="button" className="model-setup-toggle" onClick={() => setModelSettingsOpen((open) => !open)}>
+                        <span><b>Local AI model</b><small>Ollama · no paid API</small></span>
+                        <span>{modelSettingsOpen ? 'Hide settings −' : 'Configure +'}</span>
+                      </button>
+                      {modelSettingsOpen && (
+                        <div className="model-setup-body">
+                          <label>Ollama address
+                            <input value={modelUrl} onChange={(event) => setModelUrl(event.target.value)} placeholder="http://localhost:11434" autoComplete="url" />
+                          </label>
+                          <label>Model name
+                            <input value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="qwen2.5:0.5b" />
+                          </label>
+                          <div className="model-setup-actions">
+                            <button type="button" className="button button-quiet" onClick={checkLocalModel} disabled={modelBusy}>{modelBusy ? 'Checking…' : 'Check connection'}</button>
+                            <span className={modelStatus === 'connected' ? 'model-state model-state-ok' : modelStatus === 'error' ? 'model-state model-state-error' : 'model-state'}>{modelStatus === 'connected' ? 'Connected' : modelStatus === 'checking' ? 'Checking' : modelStatus === 'generating' ? 'Generating' : modelStatus === 'missing_model' ? 'Model missing' : modelStatus === 'error' ? 'Offline' : 'Not checked'}</span>
+                          </div>
+                          {modelNotice && <p className={modelStatus === 'error' || modelStatus === 'missing_model' ? 'model-notice model-notice-error' : 'model-notice'} role="status">{modelNotice}</p>}
+                          <p className="model-help">Run Ollama on your computer and install the model with <code>ollama pull qwen2.5:0.5b</code>. The website connects directly to that host; it does not host or download the model itself.</p>
+                        </div>
+                      )}
+                    </section>
                     <form className="chat-composer" onSubmit={sendStudyMessage}>
                       <textarea
                         value={draftMessage}
@@ -1380,10 +1505,10 @@ export default function App() {
                         maxLength={6000}
                       />
                       <button className="button button-primary" type="submit" disabled={chatLoading || !draftMessage.trim()}>
-                        {chatLoading ? 'Searching…' : 'Ask & find sources'} <span>↑</span>
+                        {chatLoading ? (modelBusy ? 'Thinking…' : 'Searching…') : modelStatus === 'connected' ? 'Ask AI' : 'Ask & find sources'} <span>↑</span>
                       </button>
                     </form>
-                    <p className="composer-note">Your question is saved privately. Relevant indexed passages are retrieved without a paid AI API.</p>
+                    <p className="composer-note">Your question is saved to your account. Model replies are generated locally and are not yet saved to chat history. No paid AI API is used.</p>
                   </>
                 ) : (
                   <div className="chat-empty">
