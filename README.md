@@ -27,11 +27,11 @@ The production app is designed to call a self-hosted inference service rather th
 
 ### Inference Space source
 
-The standalone Space files are maintained on the `inference-space` branch:
+The standalone Docker Space files and a manual GitHub Actions sync workflow are maintained on the `inference-space` branch:
 
 https://github.com/Great2008/study-assistant-ai/tree/inference-space
 
-The branch is intentionally separate from `main`; it contains the Docker Space root files only. Create a Hugging Face Docker Space and transfer these three files (`README.md`, `Dockerfile`, `start.sh`) into its root.
+The branch is separate from `main`. To publish it, add GitHub Actions secrets `HF_TOKEN` (a Hugging Face write token) and `HF_SPACE_REPO` (your `username/space-name`), then run **Sync self-hosted inference Space** from the Actions tab. The official Hugging Face sync action creates or updates the Docker Space.
 
 ### Required Hugging Face Space secret
 
