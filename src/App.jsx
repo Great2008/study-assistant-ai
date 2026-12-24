@@ -681,14 +681,6 @@ export default function App() {
               </section>
             ) : null}
 
-              <article className="feature-card">
-                <span className="feature-icon">⌂</span>
-                <p className="eyebrow">EDUCATOR SPACE</p>
-                <h2>{role === 'admin' ? 'Administration' : 'Teaching workspace'}</h2>
-                <p>Course and learning management tools will appear here.</p>
-                <span className="coming-soon">Educator tools coming next</span>
-              </article>
-            ) : null}
           </section>
         )}
 
