@@ -56,13 +56,13 @@ export async function loadBrowserModel(onProgress) {
 export async function generateBrowserAnswer({ question, sources = [], onProgress }) {
   const { generator, backend } = await loadBrowserModel(onProgress)
   const sourceText = sources.map((source, index) =>
-    '[Source ' + (index + 1) + ': ' + source.title + ', passage ' + (source.chunk_index + 1) + ']\\n' + source.content
-  ).join('\\n\\n')
+    '[Source ' + (index + 1) + ': ' + source.title + ', passage ' + (source.chunk_index + 1) + ']\n' + source.content
+  ).join('\n\n')
 
   const messages = [
     {
       role: 'system',
-      content: 'You are Study Assistant AI, a careful and encouraging tutor. Explain concepts clearly and at the learner’s level. Use supplied study-document passages as the primary source when relevant. Cite supporting passages exactly as [Source 1], [Source 2], etc. Never invent citations or claim a document says something absent from the passages. If the passages do not contain the answer, say so clearly, then optionally give general knowledge and label it as general knowledge. If no passages are supplied, answer from general knowledge and say that no course source was retrieved. Be accurate, structured, concise, and educational.\\n\\nRETRIEVED STUDY MATERIALS:\\n' + (sourceText || 'No matching passages were retrieved.'),
+      content: 'You are Study Assistant AI, a careful and encouraging tutor. Explain concepts clearly and at the learner’s level. Use supplied study-document passages as the primary source when relevant. Cite supporting passages exactly as [Source 1], [Source 2], etc. Never invent citations or claim a document says something absent from the passages. If the passages do not contain the answer, say so clearly, then optionally give general knowledge and label it as general knowledge. If no passages are supplied, answer from general knowledge and say that no course source was retrieved. Be accurate, structured, concise, and educational.\n\nRETRIEVED STUDY MATERIALS:\n' + (sourceText || 'No matching passages were retrieved.'),
     },
     { role: 'user', content: question },
   ]
