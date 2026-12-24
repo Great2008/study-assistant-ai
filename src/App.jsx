@@ -50,6 +50,13 @@ export default function App() {
   const [courseTeacherId, setCourseTeacherId] = useState('')
   const [courseStatus, setCourseStatus] = useState('draft')
   const [courseEnrollments, setCourseEnrollments] = useState({})
+  const [studentCourses, setStudentCourses] = useState([])
+  const [myEnrollments, setMyEnrollments] = useState([])
+  const [studentCoursesLoading, setStudentCoursesLoading] = useState(false)
+  const [enrollingCourseId, setEnrollingCourseId] = useState(null)
+  const [studentCourseNotice, setStudentCourseNotice] = useState('')
+  const [studentCourseError, setStudentCourseError] = useState('')
+
 
   useEffect(() => {
     if (!supabase) {
@@ -395,6 +402,49 @@ export default function App() {
     return matchesSearch && matchesStatus
   })
 
+  async function loadStudentCourses() {
+    if (!supabase || !user || profile?.role !== 'student') return
+    setStudentCoursesLoading(true)
+    setStudentCourseError('')
+    const [{ data: available, error: availableError }, { data: enrolled, error: enrolledError }] = await Promise.all([
+      supabase.from('courses').select('id, title, description, subject, level, teacher_id, status, created_at').eq('status', 'published').order('created_at', { ascending: false }).limit(100),
+      supabase.from('course_enrollments').select('course_id, enrolled_at').eq('student_id', user.id).order('enrolled_at', { ascending: false }),
+    ])
+    if (availableError) setStudentCourseError(availableError.message)
+    else setStudentCourses(available || [])
+    if (enrolledError) setStudentCourseError((current) => current || enrolledError.message)
+    else setMyEnrollments(enrolled || [])
+    setStudentCoursesLoading(false)
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'student') loadStudentCourses()
+    else {
+      setStudentCourses([])
+      setMyEnrollments([])
+    }
+  }, [profile?.role, user?.id])
+
+  async function enrollInCourse(courseId) {
+    if (!supabase || !user) return
+    setEnrollingCourseId(courseId)
+    setStudentCourseNotice('')
+    setStudentCourseError('')
+    const { error } = await supabase.from('course_enrollments').insert({
+      course_id: courseId,
+      student_id: user.id,
+    })
+    if (error) {
+      setStudentCourseError(error.code === '23505' ? 'You are already enrolled in this course.' : error.message)
+    } else {
+      setMyEnrollments((current) => [{ course_id: courseId, enrolled_at: new Date().toISOString() }, ...current])
+      setStudentCourseNotice('You are now enrolled in this course.')
+    }
+    setEnrollingCourseId(null)
+  }
+
+  const enrolledCourseIds = new Set(myEnrollments.map((item) => item.course_id))
+
   async function createStudySession() {
     if (!user || !supabase) return
     setSessionLoading(true)
@@ -593,6 +643,38 @@ export default function App() {
                   <p className="muted admin-empty">No users match this search.</p>
                 )}
                 <p className="admin-footnote">For security, role changes are verified by the database. You cannot remove your own administrator access here. User email addresses are intentionally not displayed in this directory.</p>
+              </section>
+            ) : null}
+            {role === 'student' ? (
+              <section className="student-catalog-panel">
+                <div className="courses-heading">
+                  <div>
+                    <p className="eyebrow">LEARNING CATALOGUE</p>
+                    <h2>Explore courses</h2>
+                    <p className="muted">Discover published courses and join the ones you want to study.</p>
+                  </div>
+                  <button className="button button-quiet" onClick={loadStudentCourses} disabled={studentCoursesLoading}>↻ Refresh</button>
+                </div>
+                {studentCourseNotice && <div className="notice notice-success" role="status">{studentCourseNotice}</div>}
+                {studentCourseError && <div className="notice notice-error" role="alert">{studentCourseError}</div>}
+                {studentCoursesLoading && !studentCourses.length ? <p className="muted small-copy">Loading available courses…</p> : studentCourses.length ? (
+                  <div className="student-course-grid">
+                    {studentCourses.map((course) => {
+                      const enrolled = enrolledCourseIds.has(course.id)
+                      return (
+                        <article className="student-course-card" key={course.id}>
+                          <div className="student-course-top"><span className="course-status status-published">Published</span><span className="student-course-symbol">▤</span></div>
+                          <h3>{course.title}</h3>
+                          <p>{course.description || 'No course description has been added yet.'}</p>
+                          <small>{course.subject || 'General'} · {course.level || 'All levels'}</small>
+                          <button className={enrolled ? 'button button-quiet enrolled-button' : 'button button-primary'} onClick={() => enrollInCourse(course.id)} disabled={enrolled || enrollingCourseId === course.id}>
+                            {enrollingCourseId === course.id ? 'Joining…' : enrolled ? '✓ Enrolled' : 'Enrol in course'}
+                          </button>
+                        </article>
+                      )
+                    })}
+                  </div>
+                ) : <p className="muted admin-empty">There are no published courses yet. Check back soon.</p>}
               </section>
             ) : null}
             {role === 'teacher' || role === 'admin' ? (
