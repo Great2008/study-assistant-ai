@@ -27,6 +27,13 @@ export default function App() {
   const [chatLoading, setChatLoading] = useState(false)
   const [draftMessage, setDraftMessage] = useState('')
   const [workspaceNotice, setWorkspaceNotice] = useState('')
+  const [adminProfiles, setAdminProfiles] = useState([])
+  const [adminLoading, setAdminLoading] = useState(false)
+  const [adminSearch, setAdminSearch] = useState('')
+  const [adminRoleFilter, setAdminRoleFilter] = useState('all')
+  const [roleBusyId, setRoleBusyId] = useState(null)
+  const [adminNotice, setAdminNotice] = useState('')
+  const [adminError, setAdminError] = useState('')
 
   useEffect(() => {
     if (!supabase) {
@@ -213,6 +220,52 @@ export default function App() {
     return () => { alive = false }
   }, [selectedSession])
 
+  async function loadAdminProfiles() {
+    if (!supabase || profile?.role !== 'admin') return
+    setAdminLoading(true)
+    setAdminError('')
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, role, created_at')
+      .order('created_at', { ascending: false })
+      .limit(250)
+    if (error) setAdminError(error.message)
+    else setAdminProfiles(data || [])
+    setAdminLoading(false)
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'admin') loadAdminProfiles()
+    else setAdminProfiles([])
+  }, [profile?.role])
+
+  async function changeUserRole(targetUserId, nextRole) {
+    if (!supabase || !user || targetUserId === user.id && nextRole !== 'admin') return
+    setRoleBusyId(targetUserId)
+    setAdminNotice('')
+    setAdminError('')
+    const { error } = await supabase.rpc('admin_set_profile_role', {
+      p_user_id: targetUserId,
+      p_role: nextRole,
+    })
+    if (error) {
+      setAdminError(error.message)
+    } else {
+      setAdminProfiles((current) => current.map((item) =>
+        item.id === targetUserId ? { ...item, role: nextRole } : item
+      ))
+      setAdminNotice('User role updated successfully.')
+    }
+    setRoleBusyId(null)
+  }
+
+  const filteredAdminProfiles = adminProfiles.filter((item) => {
+    const query = adminSearch.trim().toLowerCase()
+    const matchesSearch = !query || (item.full_name || '').toLowerCase().includes(query) || item.id.toLowerCase().includes(query)
+    const matchesRole = adminRoleFilter === 'all' || item.role === adminRoleFilter
+    return matchesSearch && matchesRole
+  })
+
   async function createStudySession() {
     if (!user || !supabase) return
     setSessionLoading(true)
@@ -349,6 +402,70 @@ export default function App() {
               <p>{user.email}</p>
               <span className="coming-soon">Account is active</span>
             </article>
+            {role === 'admin' ? (
+              <section className="admin-panel">
+                <div className="admin-heading">
+                  <div>
+                    <p className="eyebrow">CONTROL CENTRE</p>
+                    <h2>Administration</h2>
+                    <p className="muted">Manage platform access and educator accounts.</p>
+                  </div>
+                  <button className="button button-quiet" onClick={loadAdminProfiles} disabled={adminLoading}>
+                    {adminLoading ? 'Refreshing…' : '↻ Refresh'}
+                  </button>
+                </div>
+                <div className="admin-stats">
+                  <div><strong>{adminProfiles.length}</strong><span>Registered users</span></div>
+                  <div><strong>{adminProfiles.filter((item) => item.role === 'student').length}</strong><span>Students</span></div>
+                  <div><strong>{adminProfiles.filter((item) => item.role === 'teacher').length}</strong><span>Educators</span></div>
+                  <div><strong>{adminProfiles.filter((item) => item.role === 'admin').length}</strong><span>Administrators</span></div>
+                </div>
+                <div className="admin-users-heading">
+                  <div><h3>User & educator management</h3><p className="muted">Assign teaching access or change a member's role.</p></div>
+                </div>
+                {adminNotice && <div className="notice notice-success" role="status">{adminNotice}</div>}
+                {adminError && <div className="notice notice-error" role="alert">{adminError}</div>}
+                <div className="admin-filters">
+                  <input value={adminSearch} onChange={(event) => setAdminSearch(event.target.value)} placeholder="Search name or user ID…" aria-label="Search users" />
+                  <select value={adminRoleFilter} onChange={(event) => setAdminRoleFilter(event.target.value)} aria-label="Filter by role">
+                    <option value="all">All roles</option>
+                    <option value="student">Students</option>
+                    <option value="teacher">Educators</option>
+                    <option value="admin">Administrators</option>
+                  </select>
+                </div>
+                {adminLoading && !adminProfiles.length ? (
+                  <p className="muted small-copy">Loading registered users…</p>
+                ) : filteredAdminProfiles.length ? (
+                  <div className="admin-user-list">
+                    {filteredAdminProfiles.map((member) => (
+                      <div className="admin-user-row" key={member.id}>
+                        <div className="admin-user-avatar">{(member.full_name || 'U').trim().charAt(0).toUpperCase()}</div>
+                        <div className="admin-user-info">
+                          <strong>{member.full_name || 'Unnamed user'}</strong>
+                          <small>{member.id === user.id ? 'You · ' : ''}Joined {new Date(member.created_at).toLocaleDateString()}</small>
+                        </div>
+                        <span className={`admin-role-tag role-${member.role}`}>{roleLabels[member.role] || member.role}</span>
+                        <select
+                          aria-label={`Change role for ${member.full_name || 'user'}`}
+                          value={member.role}
+                          disabled={roleBusyId === member.id || (member.id === user.id && member.role === 'admin')}
+                          onChange={(event) => changeUserRole(member.id, event.target.value)}
+                        >
+                          <option value="student">Student</option>
+                          <option value="teacher">Educator</option>
+                          <option value="admin">Administrator</option>
+                        </select>
+                        {roleBusyId === member.id && <span className="role-saving">Saving…</span>}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="muted admin-empty">No users match this search.</p>
+                )}
+                <p className="admin-footnote">For security, role changes are verified by the database. You cannot remove your own administrator access here. User email addresses are intentionally not displayed in this directory.</p>
+              </section>
+            ) : null}
             {role === 'teacher' || role === 'admin' ? (
               <article className="feature-card">
                 <span className="feature-icon">⌂</span>
