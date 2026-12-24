@@ -17,7 +17,7 @@ if [ ! -s "$MODEL_PATH" ]; then
 fi
 
 echo "Starting llama.cpp inference server on port $PORT..."
-exec llama-server \
+exec /app/llama-server \
   --model "$MODEL_PATH" \
   --host 0.0.0.0 \
   --port "$PORT" \
