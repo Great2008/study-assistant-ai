@@ -1,33 +1,315 @@
-import { isSupabaseConfigured } from './lib/supabase'
+import { useEffect, useState } from 'react'
+import { isSupabaseConfigured, supabase } from './lib/supabase'
+
+const roleLabels = {
+  student: 'Student',
+  teacher: 'Teacher',
+  admin: 'Administrator',
+}
 
 export default function App() {
+  const [user, setUser] = useState(null)
+  const [profile, setProfile] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [mode, setMode] = useState('signin')
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [errorMessage, setErrorMessage] = useState('')
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false)
+      return undefined
+    }
+
+    let alive = true
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive) return
+      if (error) setErrorMessage(error.message)
+      setUser(data?.session?.user ?? null)
+      setAuthLoading(false)
+    })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setUser(session?.user ?? null)
+        setMessage('')
+        setErrorMessage('')
+      },
+    )
+
+    return () => {
+      alive = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!user || !supabase) {
+      setProfile(null)
+      return undefined
+    }
+
+    let alive = true
+    setProfileLoading(true)
+
+    supabase
+      .from('profiles')
+      .select('id, full_name, role')
+      .eq('id', user.id)
+      .single()
+      .then(({ data, error }) => {
+        if (!alive) return
+        if (error) {
+          setErrorMessage(
+            error.code === 'PGRST116'
+              ? 'Your profile is still being created. Please refresh in a moment.'
+              : error.message,
+          )
+        } else {
+          setProfile(data)
+        }
+        setProfileLoading(false)
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [user])
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    setErrorMessage('')
+
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { full_name: fullName.trim() },
+            emailRedirectTo: window.location.origin,
+          },
+        })
+
+        if (error) throw error
+
+        if (data.session) {
+          setMessage('Your account has been created successfully.')
+        } else {
+          setMessage('Account created. Check your email for the confirmation link, then sign in.')
+          setMode('signin')
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) throw error
+      }
+    } catch (error) {
+      setErrorMessage(error.message || 'Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handlePasswordReset() {
+    if (!email.trim()) {
+      setErrorMessage('Enter your email address first.')
+      return
+    }
+
+    setBusy(true)
+    setMessage('')
+    setErrorMessage('')
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin,
+    })
+
+    if (error) setErrorMessage(error.message)
+    else setMessage('If an account exists for that email, a password-reset link has been sent.')
+    setBusy(false)
+  }
+
+  async function handleSignOut() {
+    setBusy(true)
+    const { error } = await supabase.auth.signOut()
+    if (error) setErrorMessage(error.message)
+    setBusy(false)
+  }
+
+  if (!isSupabaseConfigured) {
+    return (
+      <main className="page-shell">
+        <section className="panel setup-panel">
+          <div className="brand-mark">SA</div>
+          <p className="eyebrow">YOUR INTELLIGENT LEARNING COMPANION</p>
+          <h1>Study Assistant AI</h1>
+          <p className="muted">Supabase environment variables are missing. Add the project URL and publishable/anon key in Vercel, then redeploy.</p>
+        </section>
+      </main>
+    )
+  }
+
+  if (authLoading) {
+    return (
+      <main className="page-shell">
+        <div className="loading-card"><span className="loader" />Checking your session…</div>
+      </main>
+    )
+  }
+
+  if (user) {
+    const role = profile?.role || 'student'
+    const displayName = profile?.full_name || user.email?.split('@')[0] || 'Learner'
+
+    return (
+      <main className="page-shell dashboard-shell">
+        <header className="topbar">
+          <a className="wordmark" href="/" aria-label="Study Assistant AI home">
+            <span className="brand-mark small">SA</span>
+            <span>Study Assistant <b>AI</b></span>
+          </a>
+          <button className="button button-quiet" onClick={handleSignOut} disabled={busy}>
+            {busy ? 'Please wait…' : 'Sign out'}
+          </button>
+        </header>
+
+        <section className="welcome-panel">
+          <div>
+            <p className="eyebrow">YOUR LEARNING SPACE</p>
+            <h1>Welcome, {displayName}.</h1>
+            <p className="muted">Your next step towards understanding starts here.</p>
+          </div>
+          <div className="role-pill">{roleLabels[role] || 'Member'}</div>
+        </section>
+
+        {(errorMessage || message) && (
+          <div className={errorMessage ? 'notice notice-error' : 'notice notice-success'}>
+            {errorMessage || message}
+          </div>
+        )}
+
+        {profileLoading ? (
+          <div className="loading-card"><span className="loader" />Loading your profile…</div>
+        ) : (
+          <section className="dashboard-grid">
+            <article className="feature-card feature-primary">
+              <span className="feature-icon">✦</span>
+              <p className="eyebrow">AI STUDY COMPANION</p>
+              <h2>Learn with clarity.</h2>
+              <p>Ask questions, explore concepts and build understanding with your study assistant.</p>
+              <span className="coming-soon">Study workspace coming next</span>
+            </article>
+            <article className="feature-card">
+              <span className="feature-icon">▤</span>
+              <p className="eyebrow">YOUR LIBRARY</p>
+              <h2>Study materials</h2>
+              <p>Keep your learning resources organised and ready for revision.</p>
+              <span className="coming-soon">Library coming next</span>
+            </article>
+            <article className="feature-card">
+              <span className="feature-icon">◎</span>
+              <p className="eyebrow">YOUR ACCOUNT</p>
+              <h2>{roleLabels[role] || 'Member'} account</h2>
+              <p>{user.email}</p>
+              <span className="coming-soon">Account is active</span>
+            </article>
+            {role === 'teacher' || role === 'admin' ? (
+              <article className="feature-card">
+                <span className="feature-icon">⌂</span>
+                <p className="eyebrow">EDUCATOR SPACE</p>
+                <h2>{role === 'admin' ? 'Administration' : 'Teaching workspace'}</h2>
+                <p>Course and learning management tools will appear here.</p>
+                <span className="coming-soon">Educator tools coming next</span>
+              </article>
+            ) : null}
+          </section>
+        )}
+        <footer className="page-footer">Study Assistant AI · Built for learners and educators.</footer>
+      </main>
+    )
+  }
+
   return (
-    <main className="app">
-      <div className="app-card">
-        <div className="brand-icon">SA</div>
-
-        <p className="eyebrow">
-          YOUR INTELLIGENT LEARNING COMPANION
-        </p>
-
-        <h1>Study Assistant AI</h1>
-
-        <p className="description">
-          A smarter way to learn, understand and grow.
-        </p>
-
-        <div className="status">
-          <span className={`status-dot ${isSupabaseConfigured ? 'ready' : 'waiting'}`} />
-
-          {isSupabaseConfigured
-            ? 'Supabase credentials detected'
-            : 'Supabase configuration required'}
+    <main className="page-shell auth-shell">
+      <section className="auth-layout">
+        <div className="intro-panel">
+          <div className="brand-mark">SA</div>
+          <p className="eyebrow">YOUR INTELLIGENT LEARNING COMPANION</p>
+          <h1>Make learning <span>make sense.</span></h1>
+          <p className="intro-copy">A focused space for students and educators to understand more, study smarter and keep growing.</p>
+          <div className="intro-points">
+            <div><span>01</span><p>Learn at your own pace</p></div>
+            <div><span>02</span><p>Keep your study resources together</p></div>
+            <div><span>03</span><p>Build knowledge with AI assistance</p></div>
+          </div>
         </div>
 
-        <div className="footer">
-          Built for learners and educators.
-        </div>
-      </div>
+        <section className="panel auth-panel">
+          <div className="form-heading">
+            <p className="eyebrow">{mode === 'signup' ? 'GET STARTED' : 'WELCOME BACK'}</p>
+            <h2>{mode === 'signup' ? 'Create your account' : 'Sign in to continue'}</h2>
+            <p className="muted">{mode === 'signup' ? 'Join the learning community.' : 'Pick up where your learning left off.'}</p>
+          </div>
+
+          {errorMessage && <div className="notice notice-error" role="alert">{errorMessage}</div>}
+          {message && <div className="notice notice-success" role="status">{message}</div>}
+
+          <form onSubmit={handleSubmit} className="auth-form">
+            {mode === 'signup' && (
+              <label>
+                Full name
+                <input value={fullName} onChange={(event) => setFullName(event.target.value)} autoComplete="name" placeholder="Your full name" required minLength={2} />
+              </label>
+            )}
+            <label>
+              Email address
+              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com" required />
+            </label>
+            <label>
+              Password
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters" required minLength={8} />
+            </label>
+            <button className="button button-primary" type="submit" disabled={busy}>
+              {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
+              {!busy && <span aria-hidden="true">→</span>}
+            </button>
+          </form>
+
+          {mode === 'signin' && (
+            <button className="text-button reset-button" type="button" onClick={handlePasswordReset} disabled={busy}>
+              Forgot your password?
+            </button>
+          )}
+
+          <div className="auth-switch">
+            {mode === 'signup' ? 'Already have an account?' : 'New to Study Assistant AI?'}
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setMode(mode === 'signup' ? 'signin' : 'signup')
+                setMessage('')
+                setErrorMessage('')
+              }}
+            >
+              {mode === 'signup' ? 'Sign in' : 'Create an account'}
+            </button>
+          </div>
+          <p className="secure-note"><span>●</span> Your account and learning data are protected.</p>
+        </section>
+      </section>
+      <footer className="page-footer">Study Assistant AI · Built for learners and educators.</footer>
     </main>
   )
 }
