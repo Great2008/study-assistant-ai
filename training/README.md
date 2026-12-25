@@ -1,41 +1,38 @@
-# SAGE fine-tuning dataset
+# SAGE fine-tuning data
 
-This folder contains curated training examples for future supervised fine-tuning (SFT) of SAGE.
+This directory stores candidate supervised fine-tuning (SFT) examples.
 
-## Important
-- These files are **training candidates**, not proof that the model has already been fine-tuned.
-- Every record is JSONL: one JSON object per line, with a `messages` array.
-- Keep source/provenance and `review_status` metadata with every example.
-- Do not train on an example until its facts, wording, curriculum status and source have been checked.
-- Never use copyrighted textbooks or exam materials without permission. Prefer official open curriculum documents, original explanations and properly licensed resources.
-- Keep a separate validation/test set. Do not train on evaluation questions.
-- Remove duplicates, contradictory answers, unsupported claims and personally identifying student data.
+## Files
+- `data/sage_seed.jsonl`: initial behaviour and JSS seed examples.
+- `data/nigerian_curriculum_foundations.jsonl`: expanded school-stage subject-catalogue examples for Primary, JSS and SSS, plus scope and uncertainty-handling examples.
 
-## Current seed
-`data/sage_seed.jsonl` is a small starter set covering Nigerian JSS curriculum distinctions and one general tutoring-style example. It is deliberately marked `needs_human_review`; it is not yet a production training corpus.
+## Data contract
+Each line is one JSON object containing:
+- `id`: stable unique example identifier
+- `category`: topic or capability
+- `level`: school stage or applicable scope
+- `source`: source/provenance
+- `review_status`: review gate
+- `messages`: user/assistant conversation for SFT
 
-## Recommended workflow
-1. Verify each fact against its cited primary source.
-2. Have a subject educator review the answer.
-3. Rewrite examples in clear, age-appropriate language.
-4. Add varied question forms without changing the underlying facts.
-5. Split by topic into train, validation and test sets before fine-tuning.
-6. Run held-out evaluations for factual accuracy, omissions, hallucinations and teaching quality.
-7. Fine-tune only after the dataset is large and consistent enough to justify training.
+The training pipeline must filter to approved records and pass only `messages` to the trainer. Preserve metadata for auditability.
 
-## Suggested record shape
-```json
-{
-  "id": "unique-example-id",
-  "category": "subject_or_skill",
-  "level": "class_or_all",
-  "source": "source title or provenance",
-  "review_status": "needs_human_review",
-  "messages": [
-    {"role": "user", "content": "Learner question"},
-    {"role": "assistant", "content": "Ideal SAGE response"}
-  ]
-}
-```
+## Review gate
+All current examples are marked `needs_human_review`. They are drafts, not a validated training set. Verify against primary source documents and obtain educator review before changing status to `approved`.
 
-For training, the pipeline should pass only the `messages` field to the trainer and retain the other fields for auditing and filtering.
+## Scope and safety
+The NERDC subject-offerings announcement is a subject catalogue, not a detailed syllabus. Do not invent class-by-class topics, weekly schemes, learning objectives, exam combinations or tertiary programmes from it. The revised curriculum implementation begins at Primary 1, Primary 4, JSS 1 and SS 1; schools may be at different transition stages.
+
+Do not include copyrighted textbook passages, leaked examination questions, private student data, or unsupported answer keys. Prefer official open sources, original explanations, properly licensed resources and educator-reviewed examples.
+
+## Recommended pipeline
+1. Source and record the issuing body, document title, publication/version date and URL.
+2. Extract only claims supported by the source.
+3. Create varied question-answer examples without changing the facts.
+4. Review factual accuracy, completeness, age suitability and copyright status.
+5. Deduplicate and check contradictions.
+6. Split by topic into train, validation and held-out test sets before fine-tuning.
+7. Evaluate omissions, hallucinations, factual accuracy and tutoring quality.
+8. Fine-tune only when there is enough approved data to justify training.
+
+Never treat adding files to this repository as model training. Fine-tuning requires a separate training run and a model artifact that is then deployed.
