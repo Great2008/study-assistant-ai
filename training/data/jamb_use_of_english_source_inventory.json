@@ -1,1 +1,70 @@
-{"api_tool_source":"files/search","results":[],"next_cursor":null,"warnings":["No search results were found. A zero-result search does not establish that the searched content lacks the answer: the query may not match indexed text, parsed text may be missing, or retrieval may have failed. Retry once with a simpler question-equivalent query or an alternate short query. If results remain empty or parsed text appears unavailable, use `files.read` to inspect page images, or use the container tool to extract, render, or otherwise process the file(s); first use `files.materialize` for any file that is not already present in the container."]}
+{
+  "dataset_name": "JAMB Use of English source inventory",
+  "source_file": "training/data/Use-of-English-JAMB-Past-Questions-And-Answers.pdf",
+  "source_metadata": {
+    "publisher": "MySchoolGist",
+    "pages": 694,
+    "size_bytes": 11174278
+  },
+  "requested_period": "1988-2020",
+  "detected_years": [
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1997,
+    1998,
+    1999,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020
+  ],
+  "missing_year_headings": [
+    1996,
+    2000
+  ],
+  "topic_taxonomy": [
+    "Comprehension",
+    "Summary",
+    "Cloze passage",
+    "Lexis and structure",
+    "Synonyms and antonyms",
+    "Idioms and phrasal verbs",
+    "Sentence interpretation",
+    "Grammar and usage",
+    "Oral English: vowels",
+    "Oral English: consonants",
+    "Word stress and intonation"
+  ],
+  "answer_key_note": "Some year sections contain an ANSWERS heading, but answer completeness and correctness have not been verified.",
+  "quality_status": "initial_extraction_audit_only",
+  "review_status": "needs_manual_question_level_review",
+  "notes": [
+    "Year headings are present for 31 of the 33 years from 1988 through 2020.",
+    "The PDF also contains material from before 1988.",
+    "Question counts inferred from extracted text are provisional because OCR, page layout, wrapped options, and repeated numbering affect automatic counts.",
+    "Do not label an item an authentic past question until year and source location are verified.",
+    "Keep extracted full question text private unless redistribution rights are confirmed."
+  ]
+}
