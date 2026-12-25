@@ -36,3 +36,21 @@ Do not include copyrighted textbook passages, leaked examination questions, priv
 8. Fine-tune only when there is enough approved data to justify training.
 
 Never treat adding files to this repository as model training. Fine-tuning requires a separate training run and a model artifact that is then deployed.
+
+
+## Detailed topic references added
+
+`data/primary1_topic_references_legacy.jsonl` contains 14 sourced Q&A candidates for Primary 1 Mathematics, English Studies and Basic Science and Technology.
+
+**Critical version warning:** these detailed subject PDFs are the older NERDC revised 9-Year Basic Education Curriculum (2012 edition). NERDC now lists separate class-level documents for its newer revised Basic Education Curriculum. The old PDFs must therefore remain labelled `legacy_reference_only` and `needs_human_review` until an educator compares them with the applicable current class-level curriculum. Do not promote these records into the approved fine-tuning set merely because the source is NERDC.
+
+Current NERDC class-level curriculum landing page:
+https://nerdc.gov.ng/content_manager/new_curriculum_home.html
+
+Older source documents used for this reference set:
+- Mathematics Primary 1–3: https://www.nerdc.gov.ng/content_manager/primary/pri1-3_maths_intro.pdf
+- English Studies Primary 1–3: https://www.nerdc.gov.ng/content_manager/primary/pri1-3_english_studies_intro.pdf
+- Basic Science and Technology Primary 1–3: https://www.nerdc.gov.ng/content_manager/primary/pri1-3_basic_science_intro.pdf
+- Basic Science and Technology Primary 1 detailed content: https://nerdc.gov.ng/content_manager/primary/pri1-3_basic_science_technology.pdf
+
+NERDC's current landing page links to separate class-level documents (Primary 1 through JSS 3). The current links are hosted on its LMIS portal; until their contents can be retrieved and reviewed, do not assume the older topic sequence is current.
