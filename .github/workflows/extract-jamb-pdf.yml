@@ -1,0 +1,45 @@
+name: Extract JAMB Use of English PDF
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "training/data/Use-of-English-JAMB-Past-Questions-And-Answers.pdf"
+      - ".github/workflows/extract-jamb-pdf.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils tesseract-ocr
+
+      - name: Extract searchable PDF text
+        run: |
+          mkdir -p extracted
+          PDF="training/data/Use-of-English-JAMB-Past-Questions-And-Answers.pdf"
+          pdfinfo "$PDF" | tee extracted/pdf-metadata.txt
+          pdftotext -layout "$PDF" extracted/jamb-use-of-english.txt
+          if [ ! -s extracted/jamb-use-of-english.txt ]; then
+            echo "No embedded text detected; rendering pages for OCR."
+            mkdir -p extracted/pages
+            pdftoppm -jpeg -r 180 "$PDF" extracted/pages/page
+            find extracted/pages -type f -name '*.jpg' -print0 | sort -z | xargs -0 -P 2 -I{} sh -c 'tesseract "$1" "${1%.jpg}" 2>/dev/null' _ {}
+            find extracted/pages -type f -name '*.txt' -print0 | sort -z | xargs -0 cat > extracted/jamb-use-of-english.txt
+          fi
+          wc -l -w -c extracted/jamb-use-of-english.txt
+
+      - name: Upload extracted text for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: jamb-use-of-english-extracted-text
+          path: extracted/
+          retention-days: 7
