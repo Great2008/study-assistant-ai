@@ -1,0 +1,42 @@
+{
+  "title": "JAMB Use of English source structural repair audit",
+  "audit_date": "2026-12-25",
+  "source": {
+    "repository_path": "training/data/Use-of-English-JAMB-Past-Questions-And-Answers.pdf",
+    "pages": 694,
+    "metadata_author": "www.myschoolgist.com",
+    "redistribution_rights": "not_confirmed"
+  },
+  "scope": {
+    "requested_years": "1988-2020",
+    "detected_years": [1988,1989,1990,1991,1992,1993,1994,1995,1997,1998,1999,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020],
+    "missing_year_headings": [1996,2000]
+  },
+  "revised_structural_pass": {
+    "candidate_question_records": 2815,
+    "passage_blocks": 110,
+    "count_is_verified_exam_total": false,
+    "previous_parser_count_superseded": 2566,
+    "explanation": "The revised parser recovers OCR-prefixed question numbers missed by the earlier parser. Records remain provisional and may include duplicates, OCR splits, or non-question numeric headings."
+  },
+  "1988_batch": {
+    "candidate_question_records": 100,
+    "question_numbers": "1-100 consecutive",
+    "passage_blocks": 5,
+    "records_with_A_to_D_labels_detected": 91,
+    "records_flagged_for_visual_option_review": 9,
+    "answers_verified": 0,
+    "review_status": "needs_human_review"
+  },
+  "high_priority_review": {
+    "1999": "Repeated question numbers and likely multiple or overlapping paper sections; quarantine for page-by-page review.",
+    "2017": "Only 51 question starts detected and a repeated number; compare with source pages."
+  },
+  "approval": {
+    "approved_questions": 0,
+    "answer_keys_verified": 0,
+    "fine_tuning_performed": false,
+    "use_in_production": false
+  },
+  "policy": "Do not publish extracted question wording from the third-party compilation without confirmed redistribution rights. Structural repair does not prove authenticity, correctness, or redistribution permission."
+}
