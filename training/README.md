@@ -54,3 +54,17 @@ Older source documents used for this reference set:
 - Basic Science and Technology Primary 1 detailed content: https://nerdc.gov.ng/content_manager/primary/pri1-3_basic_science_technology.pdf
 
 NERDC's current landing page links to separate class-level documents (Primary 1 through JSS 3). The current links are hosted on its LMIS portal; until their contents can be retrieved and reviewed, do not assume the older topic sequence is current.
+
+
+## JAMB UTME: Use of English
+
+- `data/jamb_use_of_english_original_practice.jsonl` contains 20 original practice-question candidates across comprehension, lexis and structure, and oral forms.
+- These are **not authentic JAMB past questions** and must never be labelled with an exam year or represented as questions previously administered by JAMB.
+- Each record carries the official JAMB IBASS Use of English syllabus as its syllabus source, original-question provenance, an answer explanation and `needs_human_review` status.
+- The official syllabus groups content into Comprehension, Lexis and Structure, and Oral Forms. Its examination structure allocates 25 questions to comprehension/summary (5 comprehension, 10 cloze, 10 reading text), 25 to lexis and structure, and 10 to oral forms.
+- The 2026 UTME officials' manual confirms that Use of English is compulsory and has 60 multiple-choice questions; each question has four options (A-D). See https://jamb.gov.ng/PDFs/2026/2026%20TRAINING%20MANUAL%20%20final.pdf.
+- Official syllabus: https://ibass.jamb.gov.ng/static/media/Use%20of%20English.d103d53b91e0ef776e71.pdf
+
+### Past-question policy
+
+Only add an item to an authentic past-question collection when its wording, answer and examination year can be verified against a reliable source or a lawfully supplied paper. Keep source details and rights/provenance metadata. Do not scrape or reproduce copyrighted compilations without permission. Where an official answer key is unavailable, mark the answer as unverified and send it for educator review. Original questions should remain in a separate practice collection.
