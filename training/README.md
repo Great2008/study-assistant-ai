@@ -105,3 +105,13 @@ Do not commit the third-party compilation's extracted question wording to this p
 - Consolidated draft count: 29 questions (9 comprehension/summary, 12 lexis/structure, 8 oral forms) and 2 passages. Counts are internal draft-bank counts, not JAMB section weightings.
 - All records remain `needs_human_review`; the difficulty field for the starter items is `needs_calibration`. Structural validation does not establish correctness, syllabus coverage or readiness for student use.
 - Do not use these draft records in production CBT or fine-tuning until an educator reviews the question, options, key, explanation, topic mapping and current syllabus version.
+
+
+### JAMB Use of English expansion — batch 02
+
+- Added 29 original candidates, bringing the consolidated bank to 58 questions across 3 original passages.
+- Current draft distribution: 15 Comprehension and Summary, 29 Lexis and Structure, 14 Oral Forms. This is a production-bank distribution, not an official JAMB weighting.
+- The new comprehension set uses a separately stored water-conservation passage. New items cover inference, main idea, vocabulary, writer's purpose, grammar, idioms, punctuation, spelling, vowel/consonant discrimination, rhymes and stress.
+- One ambiguous consonant-voicing draft was deliberately excluded rather than published into the consolidated bank.
+- Automated structural checks passed: unique IDs, A-D options, valid answer letters, valid passage references, and review status.
+- All 58 remain `needs_human_review`; no question is approved for student use or model training yet. Subject experts should review correctness, ambiguity, dialect/pronunciation assumptions and current syllabus alignment.
