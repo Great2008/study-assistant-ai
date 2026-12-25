@@ -80,3 +80,18 @@ Only add an item to an authentic past-question collection when its wording, answ
 - Candidate question blocks are being segmented privately for review; do not commit the full extracted text or copyrighted question wording to this public repository.
 - Every candidate must be checked for exact year, question boundary, all four options, correct answer, source page and syllabus topic before it can enter an approved dataset.
 - Keep authentic past questions separate from original JAMB-style practice questions. No fine-tuning should use unverified candidate records.
+
+
+### Structural repair pass 1 — 25 December 2026
+
+A revised parser was run against the extracted source text. It recovers OCR-prefixed question numbers missed by the first pass and separates passage blocks from question blocks.
+
+- Revised segmentation produced **2,815 candidate question records** and **110 passage blocks** across the 31 detected year sections. This is a segmentation count, not a verified number of unique authentic questions.
+- The earlier count of 2,566 was superseded by this parser pass; neither count should be treated as an official exam total.
+- The 1988 batch has been structurally repaired into 100 consecutively numbered question records and 5 separately stored passages. 91 records have all A–D option labels detected; 9 remain flagged for visual verification.
+- The 1999 section has repeated question numbers and likely overlapping or multiple paper sections; it remains quarantined for page-by-page review.
+- The 2017 section has only 51 detected question starts and a repeated number; it also remains quarantined.
+- Many other years still have missing option labels or numbering anomalies. The year-by-year diagnostic report is maintained outside this public repository.
+- No answer keys have been verified, no question has been approved, and no fine-tuning has been performed from this corpus.
+
+Do not commit the third-party compilation's extracted question wording to this public repository without confirmed redistribution rights. Structural repair does not establish authenticity, answer correctness, or permission to redistribute.
