@@ -95,3 +95,13 @@ A revised parser was run against the extracted source text. It recovers OCR-pref
 - No answer keys have been verified, no question has been approved, and no fine-tuning has been performed from this corpus.
 
 Do not commit the third-party compilation's extracted question wording to this public repository without confirmed redistribution rights. Structural repair does not establish authenticity, answer correctness, or permission to redistribute.
+
+
+### Consolidated JAMB Use of English draft bank
+
+- `data/jamb_use_of_english_question_bank.jsonl` consolidates the 20 starter candidates and 9 non-duplicate pilot candidates into one consistent schema: four separate A-D options, one `correct_option`, explanation, section/topic tags, source metadata, provenance and review status.
+- `data/jamb_use_of_english_passages.jsonl` stores the two original library passages separately. Questions link to passages by `passage_id`, avoiding repeated passage text in each question record.
+- The consolidation excludes three pilot records that substantially duplicate existing concord, consonant-discrimination and photograph-stress items. They remain in the original pilot file as an audit trail, but are not counted in the consolidated bank.
+- Consolidated draft count: 29 questions (9 comprehension/summary, 12 lexis/structure, 8 oral forms) and 2 passages. Counts are internal draft-bank counts, not JAMB section weightings.
+- All records remain `needs_human_review`; the difficulty field for the starter items is `needs_calibration`. Structural validation does not establish correctness, syllabus coverage or readiness for student use.
+- Do not use these draft records in production CBT or fine-tuning until an educator reviews the question, options, key, explanation, topic mapping and current syllabus version.
