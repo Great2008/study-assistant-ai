@@ -68,3 +68,15 @@ NERDC's current landing page links to separate class-level documents (Primary 1 
 ### Past-question policy
 
 Only add an item to an authentic past-question collection when its wording, answer and examination year can be verified against a reliable source or a lawfully supplied paper. Keep source details and rights/provenance metadata. Do not scrape or reproduce copyrighted compilations without permission. Where an official answer key is unavailable, mark the answer as unverified and send it for educator review. Original questions should remain in a separate practice collection.
+
+
+### Uploaded past-question source: initial extraction audit
+
+- Source PDF: `data/Use-of-English-JAMB-Past-Questions-And-Answers.pdf` (694 pages; PDF metadata identifies MySchoolGist).
+- GitHub Actions extraction completed successfully and produced text plus PDF metadata as a temporary artifact.
+- Initial year-heading audit detected 31 years in 1988–2020. The headings for **1996 and 2000** were not found.
+- The extraction also includes material outside the requested range. The initial source inventory is in `data/jamb_use_of_english_source_inventory.json`.
+- Year and question-block counts are provisional extraction diagnostics, not verified exam totals. OCR/layout errors, wrapped choices and repeated numbering require manual review.
+- Candidate question blocks are being segmented privately for review; do not commit the full extracted text or copyrighted question wording to this public repository.
+- Every candidate must be checked for exact year, question boundary, all four options, correct answer, source page and syllabus topic before it can enter an approved dataset.
+- Keep authentic past questions separate from original JAMB-style practice questions. No fine-tuning should use unverified candidate records.
